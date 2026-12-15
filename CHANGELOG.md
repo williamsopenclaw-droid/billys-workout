@@ -6,6 +6,18 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-15 — v59: New look ("Night shift"), Today home screen, bottom tabs
+
+Revamp gate 2 of 4 (William picked design B from the mockups). Look only; the workout logging table, food, sync and data are unchanged.
+
+- **Theme:** near-black ground, lime accent (#C6F432, dark text on it), orange = upper body, sky = lower body. Barlow / Barlow Condensed from Google Fonts; `sw.js` keeps a copy after the first load so it looks the same offline (system font if never loaded). Theme/manifest colour #0E1012.
+- **Bottom tab bar:** Today / Calendar / Food / More, replacing the header and the top Workout/Food/Admin switch. Section ids: `today` (new), `workout` (labelled Calendar), `food`, `admin` (labelled More, keeps `id="admin-seg"`). The sync badge (📴/⚠️) is now a small badge on More (`#admin-badge`).
+- **Today (new home, `renderToday()`):** today's workout (or the next one on a rest day, as Preview) with sets count, first three working weights and a big Start / Continue / Review button; Food today (kcal left, protein to go, eaten vs burned); this week's workouts as a progress bar. A fresh install opens here; the remembered tab still wins.
+- **Calendar tab:** a week list (this week and next, Mon–Sun) by default; Week/Month switch (`viewState.calView`, per device in the view prefs) to the existing month grid. Screen headings are a kicker + big condensed title, set by `screenHeading()`.
+- **Workout day:** opening one (from Today or the Calendar) switches to the Calendar tab; the on-screen ← (`screenBack()`) goes where Android back would. Switching to the Calendar tab always shows the calendar, not a day left open.
+
+Validation: syntax and 1,133 assertions passed (old assertions for the removed header/labels/default tab were updated deliberately; new ones cover the tabs, Today, the fuel numbers, escaping, back/Start, week list, Week/Month prefs and badge). Fifteen deliberate mutations caught from a passing tracked-file copy. Browser check at 320 and 375px on localhost (no sync code; the local-copy guard blocks Supabase): no horizontal overflow on any tab, sheets cover the tab bar, no console errors; fixed a week-list overflow and clipped Food sub-tabs found there.
+
 ## 2026-10-03 — v58: Simpler calendar navigation
 
 Removed the Weekly workout view and renamed Monthly to Calendar. Calendar, Gym and Travel share one control row. Previous/next arrows flank the month name; Today sits below the heading. The daily workout screen and Gym/Travel histories are unchanged. Month navigation handles year boundaries and month-end dates without saving synced data.

@@ -5,26 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#0e1012">
 <link rel="manifest" href="manifest.json">
+<!-- v59 look: Barlow / Barlow Condensed. sw.js keeps a copy after the first
+     load; with no copy (first visit offline) the system font is used. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Billy's Workout</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+/* v59 "Night shift" theme: near-black ground, lime accent (dark text on it),
+   orange = upper body, sky = lower body. --accent-ink is text on --accent. */
 :root{
-  --bg:#0f172a;--surface:#1e293b;--card:#334155;--border:#475569;
-  --text:#f1f5f9;--muted:#94a3b8;--accent:#38bdf8;--green:#4ade80;
-  --amber:#fbbf24;--red:#f87171;--purple:#a78bfa;--pink:#f472b6;
-  --header-bg:#1a2332;
+  --bg:#0e1012;--surface:#171a1e;--card:#20242a;--border:#2a2f36;
+  --text:#f2f4f5;--muted:#9aa3ad;--accent:#c6f432;--accent-ink:#0e1012;--green:#c6f432;
+  --amber:#ffb86b;--red:#ff7b7b;--purple:#c4a5ff;--pink:#ff8fc8;
+  --upper:#ff9f5a;--lower:#7fd3ff;
+  --header-bg:#171a1e;
+  --display:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
+  --tabbar-h:64px;
 }
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;padding-bottom:env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent}
-.app{max-width:600px;margin:0 auto;padding:12px}
-.header{text-align:center;padding:20px 0 4px}
-.header h1{font-size:20px;font-weight:700;letter-spacing:-0.5px}
-.header p{font-size:12px;color:var(--muted);margin-top:2px}
+body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;-webkit-tap-highlight-color:transparent}
+.app{max-width:600px;margin:0 auto;padding:12px 16px calc(var(--tabbar-h) + 40px + env(safe-area-inset-bottom))}
+/* Screen heading: a small kicker line over a big condensed title. */
+.screen-head{padding:18px 0 14px}
+.screen-head:empty,.screen-head.hidden{display:none}
+.screen-kicker{font-size:13px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.screen-title{font-family:var(--display);font-size:44px;line-height:1;font-weight:800;text-transform:uppercase;letter-spacing:.3px;margin-top:2px}
+/* Bottom tab bar (v59): Today / Calendar / Food / More. Floats above the
+   home-indicator area; the page reserves room for it in .app's padding. */
+.tabbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:576px;margin:0 auto;height:var(--tabbar-h);background:var(--surface);border:1px solid var(--border);border-radius:20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tabbar .tab-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:none;background:transparent;color:var(--muted);font:500 11px Barlow,system-ui,sans-serif;cursor:pointer;position:relative;border-radius:20px;padding:0}
+.tabbar .tab-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabbar .tab-btn.active{color:var(--accent);font-weight:700;background:transparent}
+.tabbar .tab-btn:active{background:rgba(255,255,255,.04)}
+.tab-badge{position:absolute;top:6px;left:calc(50% + 6px);font-size:11px;line-height:1}
+.tab-badge:empty{display:none}
 .toolbar{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 .toolbar .install-btn:not(.hidden){margin-bottom:12px}  /* the toolbar is otherwise empty since v48 — no gap */
-.install-btn{display:flex;align-items:center;gap:6px;padding:10px 20px;background:var(--green);border:none;border-radius:10px;color:var(--bg);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s;box-shadow:0 2px 8px rgba(74,222,128,0.3)}
+.install-btn{display:flex;align-items:center;gap:6px;padding:10px 20px;background:var(--green);border:none;border-radius:10px;color:var(--bg);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s;box-shadow:0 2px 8px rgba(198,244,50,0.3)}
 .install-btn:active{opacity:.85;transform:scale(0.97)}
 .install-btn.hidden{display:none}
 .ios-guide{display:none;background:var(--card);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:11px;color:var(--muted);text-align:center}
@@ -35,12 +56,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 
 /* Section toggle */
 .section-toggle{display:flex;justify-content:center;margin-bottom:10px}
-.section-toggle-inner{display:inline-flex;background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;gap:0}
-.section-seg{display:flex;align-items:center;gap:6px;padding:9px 16px;border:none;background:transparent;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s;white-space:nowrap}
-.section-seg.active{background:var(--accent);color:var(--bg);font-weight:700}
-.section-seg:first-child{border-radius:9px 0 0 9px}
-.section-seg:last-child{border-radius:0 9px 9px 0}
-.section-seg:not(.active):active{background:rgba(56,189,248,0.1)}
+.section-toggle-inner{display:inline-flex;background:var(--surface);border-radius:14px;padding:4px;gap:4px}
+.section-seg{display:flex;align-items:center;gap:6px;padding:9px 16px;border:none;background:transparent;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s;white-space:nowrap;border-radius:10px;min-height:38px}
+.section-seg.active{background:var(--card);color:var(--text);font-weight:700}
+.section-seg:not(.active):active{background:rgba(198,244,50,0.1)}
 /* Food's four tabs: full width, equal shares. The shared 16px-padded,
    content-sized style above needed ~360px — wider than a 375px phone allows. */
 #food-tab-nav{display:flex;width:100%}
@@ -49,27 +68,23 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 
 /* Mode toggle */
 .mode-toggle{display:flex;justify-content:center;margin-bottom:12px}
-.mode-toggle-inner{display:inline-flex;background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;gap:0}
-.mode-seg{display:flex;align-items:center;gap:5px;padding:7px 14px;border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;transition:all .12s;white-space:nowrap}
-.mode-seg.active{background:var(--accent);color:var(--bg);font-weight:600}
-.mode-seg:first-child{border-radius:9px 0 0 9px}
-.mode-seg:last-child{border-radius:0 9px 9px 0}
-.mode-seg:not(.active):active{background:rgba(56,189,248,0.1)}
+.mode-toggle-inner{display:inline-flex;background:var(--surface);border-radius:14px;padding:4px;gap:4px}
+.mode-seg{display:flex;align-items:center;gap:5px;padding:7px 14px;border:none;background:transparent;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s;white-space:nowrap;border-radius:10px;min-height:38px}
+.mode-seg.active{background:var(--card);color:var(--text);font-weight:700}
+.mode-seg:not(.active):active{background:rgba(198,244,50,0.1)}
 
 /* Calendar and Gym/Travel controls share one row. */
-.view-bar{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:nowrap}
-.view-toggle{display:inline-flex;background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;gap:0}
-.view-seg{display:flex;align-items:center;gap:5px;padding:7px 12px;border:none;background:transparent;color:var(--muted);font-size:11px;font-weight:500;cursor:pointer;font-family:inherit;transition:all .12s;white-space:nowrap}
-.view-seg.active{background:var(--accent);color:var(--bg);font-weight:600}
-.view-seg:first-child{border-radius:9px 0 0 9px}
-.view-seg:last-child{border-radius:0 9px 9px 0}
-.view-seg:not(.active):active{background:rgba(56,189,248,0.1)}
+.view-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:nowrap}
+.view-toggle{display:inline-flex;background:var(--surface);border-radius:14px;padding:4px;gap:4px}
+.view-seg{display:flex;align-items:center;gap:5px;padding:7px 14px;border:none;background:transparent;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s;white-space:nowrap;border-radius:10px;min-height:38px}
+.view-seg.active{background:var(--card);color:var(--text);font-weight:700}
+.view-seg:not(.active):active{background:rgba(198,244,50,0.1)}
 .week-nav{display:flex;align-items:center;gap:4px}
 .nav-btn{font-size:11px;padding:6px 10px}
 
 /* Week header badge */
 .week-header{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 14px;padding:0 4px}
-.week-badge{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:0.5px;padding:6px 14px;background:rgba(56,189,248,0.08);border-radius:8px;border:1px solid rgba(56,189,248,0.2);white-space:nowrap}
+.week-badge{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:0.5px;padding:6px 14px;background:rgba(198,244,50,0.08);border-radius:8px;border:1px solid rgba(198,244,50,0.2);white-space:nowrap}
 .week-badge .parity{font-size:10px;color:var(--muted);font-weight:400}
 .archive-btn{font-size:10px;background:transparent;border:1px solid var(--border);color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:all .15s}
 .archive-btn:active{background:var(--card);border-color:var(--accent);color:var(--accent)}
@@ -127,8 +142,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 .rep-input{width:100%;max-width:34px;height:28px;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;text-align:center;font-family:inherit;font-weight:600;-moz-appearance:textfield}
 .rep-input::-webkit-inner-spin-button,.rep-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .rep-input:focus{outline:none;border-color:var(--accent);background:var(--surface)}
-.rep-input.filled{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.4)}
-.rep-input.met{background:rgba(74,222,128,0.15);border-color:rgba(74,222,128,0.45)}
+.rep-input.filled{background:rgba(198,244,50,0.1);border-color:rgba(198,244,50,0.4)}
+.rep-input.met{background:rgba(198,244,50,0.15);border-color:rgba(198,244,50,0.45)}
 
 /* Check column */
 .check-cell{font-size:16px;cursor:pointer;user-select:none}
@@ -145,7 +160,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 
 /* Progression indicator */
 .prog-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
-.prog-dot.green{background:var(--green);box-shadow:0 0 6px rgba(74,222,128,0.5)}
+.prog-dot.green{background:var(--green);box-shadow:0 0 6px rgba(198,244,50,0.5)}
 .prog-dot.grey{background:var(--border)}
 
 /* Add exercise button */
@@ -161,18 +176,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 /* Modal */
 .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:100;align-items:flex-end;justify-content:center}
 .modal-overlay.show{display:flex}
-.modal{background:var(--surface);width:100%;max-width:600px;border-radius:16px 16px 0 0;max-height:85dvh;overflow-y:auto;padding:20px;animation:slideUp .2s ease-out}
+.modal{background:var(--surface);width:100%;max-width:600px;border-radius:24px 24px 0 0;max-height:85dvh;overflow-y:auto;padding:22px 20px calc(22px + env(safe-area-inset-bottom));animation:slideUp .2s ease-out;border-top:1px solid var(--border)}
 @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
-.modal h2{font-size:17px;margin-bottom:4px}
+.modal h2{font-family:var(--display);font-size:28px;font-weight:800;text-transform:uppercase;line-height:1.05;margin-bottom:6px}
 .modal .sub{color:var(--muted);font-size:12px;margin-bottom:18px}
 .modal-close{position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;background:var(--card);border:none;color:var(--text);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .form-group{margin-bottom:14px}
 .form-label{font-size:12px;color:var(--muted);margin-bottom:4px;display:block}
-.form-input{width:100%;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:inherit}
+.form-input{width:100%;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:16px;font-family:inherit}
 .form-input:focus{outline:none;border-color:var(--accent)}
 .form-select{width:100%;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:inherit;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
-.btn{width:100%;padding:12px;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
-.btn-primary{background:var(--accent);color:var(--bg)}
+.btn{width:100%;padding:14px;border:none;border-radius:14px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;min-height:48px}
+.btn-primary{background:var(--accent);color:var(--accent-ink);font-weight:700}
 .btn-secondary{background:var(--card);color:var(--text);margin-top:6px}
 .btn-danger{background:var(--red);color:var(--bg);margin-top:6px}
 .btn:active{opacity:.8}
@@ -183,7 +198,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 .swap-chip:active,.swap-chip.selected{background:var(--accent);color:var(--bg);border-color:var(--accent)}
 
 /* Toast */
-.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--green);color:var(--bg);padding:10px 18px;border-radius:16px;font-size:13px;font-weight:600;z-index:200;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast{position:fixed;bottom:calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:11px 18px;border-radius:16px;font-size:14px;font-weight:600;z-index:200;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .toast.show{opacity:1}
 
 /* Notes area */
@@ -214,7 +229,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 .sets-num{font-size:13px;font-weight:600;min-width:16px;text-align:center}
 
 /* Scroll-to-today floating button */
-.scroll-today{position:fixed;bottom:80px;right:16px;width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--bg);border:none;font-size:18px;cursor:pointer;box-shadow:0 4px 12px rgba(56,189,248,0.3);z-index:50;display:none;align-items:center;justify-content:center;transition:all .15s}
+.scroll-today{position:fixed;bottom:calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom));right:16px;width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--bg);border:none;font-size:18px;cursor:pointer;box-shadow:0 4px 12px rgba(198,244,50,0.3);z-index:50;display:none;align-items:center;justify-content:center;transition:all .15s}
 .scroll-today.show{display:flex}
 .scroll-today:active{transform:scale(0.9)}
 
@@ -233,7 +248,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 .month-day.dim{opacity:.28}
 .month-day.rest{background:transparent;border-color:rgba(71,85,105,.4)}
 .month-day.planned{border-style:dashed;opacity:.72}
-.month-day.logged{background:rgba(74,222,128,.12);border-color:rgba(74,222,128,.5)}
+.month-day.logged{background:rgba(198,244,50,.12);border-color:rgba(198,244,50,.5)}
 .month-day.missed{opacity:.45}
 .month-day.next{border-color:var(--amber);border-style:solid;box-shadow:0 0 0 1px var(--amber);opacity:1}
 .month-day.today .md-num{color:var(--green);font-weight:800}
@@ -263,7 +278,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 .type-chip:active{background:var(--tc);color:var(--bg)}
 .type-chip.selected{background:var(--tc);color:var(--bg);border-color:var(--tc)}
 .warn{font-size:11px;color:var(--amber);background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);border-radius:8px;padding:9px 11px;margin-bottom:12px;line-height:1.45}
-.rule{font-size:11px;color:var(--text);background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);border-radius:8px;padding:9px 11px;margin-bottom:10px;line-height:1.45}
+.rule{font-size:11px;color:var(--text);background:rgba(198,244,50,.08);border:1px solid rgba(198,244,50,.25);border-radius:8px;padding:9px 11px;margin-bottom:10px;line-height:1.45}
 .rule b{color:var(--green)}
 .prev-note{font-size:11px;color:var(--amber);margin-bottom:12px}
 
@@ -271,7 +286,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 .day-label.is-today{position:relative}
 .mini-btn{font-size:10px;padding:2px 8px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--muted);font-family:inherit;cursor:pointer}
 .mini-btn:active{background:var(--accent);color:var(--bg)}
-.ex-row.earned{background:rgba(74,222,128,.05)}
+.ex-row.earned{background:rgba(198,244,50,.05)}
 .prev-hint.up{color:var(--green);font-weight:700;opacity:.9}
 
 /* ===== Food UI (v36) ===== */
@@ -452,22 +467,94 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 #view-bar .mode-seg{font-size:12px;padding:8px 12px}
 #view-bar .view-seg{font-size:12px;padding:8px 12px}
 @media(max-width:360px){#view-bar{gap:6px}#view-bar .mode-seg,#view-bar .view-seg{padding:8px;font-size:11px}.calendar-month-nav{gap:6px}}
+
+/* ===== v59 skin: rounder cards, condensed numbers, no borders where a tint will do ===== */
+.rule{background:var(--surface);border:none;border-radius:14px;padding:12px 14px;font-size:13px;color:var(--muted)}
+.rule b{color:var(--text)}
+.warn{border-radius:14px;font-size:13px}
+.sheet,.rest-day,.food-progress,.food-meal-card,.food-day-card,.food-recipe-card,.food-weekly-avg,.admin-card,.trend-session,.workout-checkin{border-radius:16px;border:none;background:var(--surface)}
+.food-chip{border-radius:14px;border:none;background:var(--surface)}
+#food-tab-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+#food-tab-nav .section-seg{justify-content:center;padding:8px 2px;font-size:13px;gap:4px}
+.food-empty{border-radius:16px}
+.food-weekly-avg .big,.food-recipe-per,.food-day-pct{font-family:var(--display);letter-spacing:.2px}
+.food-weekly-avg .big{font-size:40px;color:var(--text)}
+.food-cat-head{color:var(--muted);letter-spacing:1px}
+.food-hint{color:var(--accent)}
+.food-inbox-banner{border-radius:14px;color:var(--accent-ink)}
+.mini-btn{border-radius:10px;font-size:12px;padding:6px 10px;border:none;background:var(--card);color:var(--text);min-height:32px}
+.tool-btn{border:none;background:var(--card);border-radius:12px;font-size:14px;min-height:40px}
+.add-ex-btn{border-radius:14px;min-height:48px}
+.day-label{color:var(--muted);font-size:12px}
+.notes-header{font-size:12px}
+.ver{opacity:.5}
+/* Month grid: tinted day tiles, condensed numbers. */
+.month-hd{font-size:11px}
+.month-day{border:none;background:var(--surface);border-radius:12px;min-height:60px}
+.month-day.rest{background:transparent}
+.month-day.planned{border:1px dashed var(--border);opacity:.8}
+.month-day.logged{background:rgba(198,244,50,.12);border:none}
+.month-day.next,.month-day.today{box-shadow:0 0 0 2px var(--accent);border:none}
+.month-day .md-num{font-family:var(--display);font-size:16px;font-weight:700;color:var(--text)}
+.month-day.today .md-num{color:var(--accent)}
+.month-day .md-type{font-size:10px}
+.legend{font-size:12px;gap:12px}
+.calendar-month-nav .week-badge{background:transparent;border:none;color:var(--text);font-family:var(--display);font-size:24px;font-weight:700;text-transform:uppercase}
+/* Today screen (v59) */
+.td-hero{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.td-label{font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
+.td-type{font-family:var(--display);font-size:64px;line-height:.95;font-weight:800;text-transform:uppercase}
+.td-sub{font-size:15px;color:var(--muted)}
+.td-lifts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.td-lift{background:var(--surface);border-radius:14px;padding:12px;min-width:0}
+.td-lift b{display:block;font-family:var(--display);font-size:28px;font-weight:700;line-height:1.1}
+.td-lift span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:64px;border:none;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-size:24px;font-weight:800;letter-spacing:1px;text-transform:uppercase;cursor:pointer;margin-bottom:16px}
+.td-go svg{width:20px;height:20px;fill:currentColor}
+.td-go.secondary{background:var(--card);color:var(--text);height:56px;font-size:20px}
+.td-card{background:var(--surface);border-radius:18px;padding:16px;margin-bottom:16px}
+.td-card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;font-weight:600;font-size:15px}
+.td-link{border:none;background:none;color:var(--accent);font:600 14px Barlow,system-ui,sans-serif;cursor:pointer;padding:8px 0 8px 12px}
+.td-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.td-stats b{display:block;font-family:var(--display);font-size:30px;font-weight:700;line-height:1.05}
+.td-stats span{font-size:12px;color:var(--muted)}
+.td-stats .over{color:var(--amber)}
+.td-week-head{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px}
+.td-week{display:flex;gap:6px;margin-bottom:12px}
+.td-week i{flex:1;height:8px;border-radius:4px;background:var(--card)}
+.td-week i.done{background:var(--accent)}
+.td-week i.today{background:var(--text)}
+/* Calendar week list (v59) */
+.ag-week{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.ag-head{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;padding:0 4px}
+.ag-day{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--surface);cursor:pointer;border:none;width:100%;text-align:left;font-family:inherit;color:var(--text)}
+.ag-day:active{background:var(--card)}
+.ag-day.today{box-shadow:inset 0 0 0 2px var(--accent)}
+.ag-day.rest{background:transparent;padding:6px 12px}
+.ag-date{width:40px;text-align:center;flex-shrink:0}
+.ag-date small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+.ag-date b{display:block;font-family:var(--display);font-size:24px;font-weight:700;line-height:1}
+.ag-bar{width:4px;align-self:stretch;border-radius:2px;flex-shrink:0}
+.ag-main{flex:1;min-width:0;overflow:hidden}
+.ag-type{display:block;font-weight:600;font-size:16px}
+.ag-note{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-badge{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;flex-shrink:0;background:var(--card);color:var(--accent)}
+.ag-badge.today{background:var(--accent);color:var(--accent-ink)}
+.ag-badge.missed{color:var(--muted)}
+/* Workout day header (v59) */
+.day-back{align-items:center;gap:12px;padding:16px 0 14px}
+.day-back button{width:44px;height:44px;padding:0;border:none;border-radius:14px;background:var(--surface);color:var(--text);font-size:20px;display:flex;align-items:center;justify-content:center}
+.day-back .day-back-title{display:flex;flex-direction:column;font-size:13px;color:var(--muted);font-weight:500}
+.day-back .day-back-title b{font-family:var(--display);font-size:32px;line-height:1;font-weight:800;color:var(--text);text-transform:uppercase}
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <div class="header">
-    <h1>🏋️ Billy's Workout</h1>
-    <p>Monday–Friday · Upper / Lower</p>
-  </div>
-
-  <div class="section-toggle">
-    <div class="section-toggle-inner" id="section-toggle">
-      <button class="section-seg active" data-section="workout" onclick="switchSection('workout')">🏋️ Workout</button>
-      <button class="section-seg" data-section="food" onclick="switchSection('food')">🥗 Food</button>
-      <button class="section-seg" data-section="admin" id="admin-seg" onclick="switchSection('admin')">⚙️ Admin</button>
-    </div>
-  </div>
+  <!-- Filled by render(): a kicker line and the screen's title. Hidden on a workout day, which has its own. -->
+  <header class="screen-head" id="screen-head">
+    <div class="screen-kicker" id="screen-kicker"></div>
+    <h1 class="screen-title" id="screen-title">Today</h1>
+  </header>
 
   <!-- CSV / Backup / Restore / Sync moved to the Admin tab (v48). The restore
        picker stays here, outside the re-rendered area, so it always exists. -->
@@ -477,11 +564,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
   </div>
   <div class="view-bar" id="view-bar">
     <div class="view-toggle" id="view-toggle">
-      <button class="view-seg active" data-view="monthly" onclick="setViewMode('monthly')">🗓 Calendar</button>
+      <button class="view-seg active" data-cal="week" onclick="setCalView('week')">Week</button>
+      <button class="view-seg" data-cal="month" onclick="setCalView('month')">Month</button>
     </div>
     <div class="mode-toggle-inner" id="mode-toggle">
-      <button class="mode-seg active" data-mode="gym" onclick="switchMode('gym')">🏋️ Gym</button>
-      <button class="mode-seg" data-mode="travel" onclick="switchMode('travel')">🎒 Travel</button>
+      <button class="mode-seg active" data-mode="gym" onclick="switchMode('gym')">Gym</button>
+      <button class="mode-seg" data-mode="travel" onclick="switchMode('travel')">Travel</button>
     </div>
   </div>
   <div class="ios-guide" id="ios-guide">
@@ -490,6 +578,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-seri
 
   <div id="workout-container"></div>
 </div>
+
+<!-- v59: the sections, as a bottom tab bar. "More" is the Admin section. -->
+<nav class="tabbar" id="section-toggle" aria-label="Sections">
+  <button class="tab-btn section-seg active" data-section="today" onclick="switchSection('today')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Today</button>
+  <button class="tab-btn section-seg" data-section="workout" onclick="switchSection('workout')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
+  <button class="tab-btn section-seg" data-section="food" onclick="switchSection('food')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v7a2 2 0 0 0 4 0V3M8 12v9M17 3c-2 1-3 4-3 8h3v10"/></svg>Food</button>
+  <button class="tab-btn section-seg" data-section="admin" id="admin-seg" onclick="switchSection('admin')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>More<span class="tab-badge" id="admin-badge"></span></button>
+</nav>
 
 <div class="modal-overlay" id="modal-overlay">
   <div class="modal" id="modal"></div>
@@ -641,8 +737,8 @@ const DAY_SHORT  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
 const ROTATION   = ['Upper','Lower','Arms'];
 const TYPE_LABEL = { Upper:'Upper Body', Lower:'Lower Body', Arms:'Arms / Delts / Traps', Rest:'Rest Day' };
-const TYPE_COLOR = { Upper:'#38bdf8', Lower:'#4ade80', Arms:'#a78bfa', Rest:'#475569' };
-const CUSTOM_COLOR = '#f472b6';   // every custom workout shares one colour
+const TYPE_COLOR = { Upper:'#ff9f5a', Lower:'#7fd3ff', Arms:'#c4a5ff', Rest:'#4a515b' };   // v59 palette
+const CUSTOM_COLOR = '#ff8fc8';   // every custom workout shares one colour
 const RESERVED_TYPES = ['Upper','Lower','Arms','Rest','auto'];
 
 // Separate types preserve every old Upper/Lower/Arms workout and its A/B block.
@@ -864,9 +960,11 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v58';
-const SECTIONS = ['workout', 'food', 'admin'];
-let viewState = { mode:'monthly', section:'workout', foodTab:'today', anchor: todayStr() };
+const APP_VERSION = 'v59';
+// v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
+const SECTIONS = ['today', 'workout', 'food', 'admin'];
+// calView: the Calendar tab's week list or month grid (per device, like the tab).
+let viewState = { mode:'monthly', section:'today', foodTab:'today', calView:'week', anchor: todayStr() };
 
 function S(){ return store[workoutMode]; }
 function getProgression(){ return workoutMode === 'travel' ? TRAVEL_PROGRESSION : PROGRESSION; }
@@ -1243,11 +1341,12 @@ function saveState(){
 // Per-device UI position. Never synced, never marks anything dirty.
 const VIEW_LS = LS_KEY + '_view';
 function saveViewPrefs(){
-  try { localStorage.setItem(VIEW_LS, JSON.stringify({ section: viewState.section, foodTab: viewState.foodTab })); } catch(e){}
+  try { localStorage.setItem(VIEW_LS, JSON.stringify({ section: viewState.section, foodTab: viewState.foodTab, calView: viewState.calView })); } catch(e){}
 }
 function applyViewPrefs(v){
   if (!v) return;
   if (SECTIONS.includes(v.section)) viewState.section = v.section;
+  if (v.calView === 'week' || v.calView === 'month') viewState.calView = v.calView;
   if (['today','calendar','history','saved','recipes'].includes(v.foodTab)) viewState.foodTab = v.foodTab;
 }
 
@@ -1364,7 +1463,15 @@ function loadState(){
 function setViewMode(mode){
   mode = 'monthly'; // Calendar is the only overview; old weekly calls also land here.
   viewState.mode = mode;
-  document.querySelectorAll('.view-seg').forEach(b => b.classList.toggle('active', b.dataset.view === mode));
+  render();
+}
+// v59: the Calendar tab shows a week list (default) or the month grid. A
+// display choice, so it's a per-device pref, not a back-button step.
+function setCalView(v){
+  if (v !== 'week' && v !== 'month') return;
+  viewState.calView = v;
+  document.querySelectorAll('.view-seg').forEach(b => b.classList.toggle('active', b.dataset.cal === v));
+  saveViewPrefs();
   render();
 }
 
@@ -1386,6 +1493,12 @@ function goToDay(ds){
   const prev = navSnapshot();
   viewState.dayAnchor = ds;
   viewState.mode = 'day';
+  // A workout day belongs to the Calendar tab, wherever it was opened from (v59: Today's Start button).
+  if (viewState.section !== 'workout'){
+    viewState.section = 'workout';
+    document.querySelectorAll('.section-seg').forEach(b => { if (b.dataset.section) b.classList.toggle('active', b.dataset.section === 'workout'); });
+    saveViewPrefs();
+  }
   // hide view-bar; restore when returning
   const vb = document.getElementById('view-bar');
   if (vb) vb.style.display = 'none';
@@ -1408,35 +1521,48 @@ function backToMonth(){
 // ==========================================
 // RENDER
 // ==========================================
+// "TUE · DEC 15" — built by hand so it reads the same on every device.
+function kickerDate(ds){
+  const d = fromStr(ds);
+  return DAY_SHORT[d.getDay()].toUpperCase() + ' · ' + d.toLocaleDateString('en-US', { month:'short' }).toUpperCase() + ' ' + d.getDate();
+}
+// The screen heading above the view-bar (v59). A workout day has its own.
+function screenHeading(){
+  const s = viewState.section;
+  if (s === 'workout' && viewState.mode === 'day') return null;
+  if (s === 'food') return { kicker: kickerDate(foodDay()), title: 'Food' };
+  if (s === 'admin') return { kicker: 'Sync, backups and exports', title: 'More' };
+  if (s === 'workout') return { kicker: workoutMode === 'gym' ? 'Gym · Mon–Fri upper / lower' : 'Travel · 3-day rotation', title: 'Schedule' };
+  return { kicker: kickerDate(todayStr()), title: 'Today' };
+}
+
 function render(){
   const y = window.scrollY;
-  const hp = document.querySelector('.header p');
-  if (hp){
-    if (viewState.section === 'food'){
-      hp.textContent = 'Today · ' + fmtShort(todayStr());
-    } else if (viewState.section === 'admin'){
-      hp.textContent = 'Sync, backups and exports';
-    } else {
-      const p = projection();
-      hp.textContent = p.firstDate
-        ? 'Next up: ' + typeLabel(p.firstType) + ' · ' + (p.firstDate === todayStr() ? 'today' : fmtShort(p.firstDate))
-        : (workoutMode === 'gym' ? 'Monday–Friday · Upper / Lower' : 'Travel · Upper / Lower / Arms');
+  const head = screenHeading();
+  const sh = document.getElementById('screen-head');
+  if (sh){
+    sh.classList.toggle('hidden', !head);
+    if (head){
+      document.getElementById('screen-kicker').textContent = head.kicker;
+      document.getElementById('screen-title').textContent = head.title;
     }
   }
 
   const c = document.getElementById('workout-container');
   let html;
-  if (viewState.section === 'food'){
+  if (viewState.section === 'today'){
+    html = renderToday();
+  } else if (viewState.section === 'food'){
     html = renderFood();
   } else if (viewState.section === 'admin'){
     html = renderAdmin();
   } else if (viewState.mode === 'day'){
     html = renderDayView(viewState.dayAnchor);
   } else {
-    html = renderMonth();
+    html = viewState.calView === 'month' ? renderMonth() : renderWeekList();
+    html += '<button class="btn btn-secondary" onclick="openWorkoutTrends()">Workout trends</button>';
   }
-  if (viewState.section === 'workout') html = '<button class="btn btn-secondary" onclick="openWorkoutTrends()">📈 Workout trends</button>' + html;
-  html += '<div class="ver">' + APP_VERSION + ' · ' + (viewState.section === 'food' ? 'Food' : viewState.section === 'admin' ? 'Admin' : (workoutMode === 'gym' ? 'Weekday Upper / Lower · Small weight steps' : 'Travel · 3-Day Rotation')) + ' · '
+  html += '<div class="ver">' + APP_VERSION + ' · ' + (viewState.section === 'food' ? 'Food' : viewState.section === 'admin' ? 'Admin' : viewState.section === 'today' ? 'Today' : (workoutMode === 'gym' ? 'Weekday Upper / Lower · Small weight steps' : 'Travel · 3-Day Rotation')) + ' · '
     + '<a href="https://workout-tracker-app-403.netlify.app">Billy\'s Workout</a></div>';
   c.innerHTML = html;
 
@@ -1514,8 +1640,8 @@ function trendChart(rows,metric){
   for (const value of [0,max/2,max]) h += '<line x1="42" y1="' + y(value) + '" x2="312" y2="' + y(value) + '" stroke="#475569"/><text x="36" y="' + (y(value)+4) + '" text-anchor="end" fill="#cbd5e1" font-size="11">' + Math.round(value*10)/10 + '</text>';
   values.forEach((v,i) => {
     if (v === null) return;
-    if (i && values[i-1] !== null) h += '<line x1="' + x(i-1) + '" y1="' + y(values[i-1]) + '" x2="' + x(i) + '" y2="' + y(v) + '" stroke="#38bdf8" stroke-width="2"/>';
-    h += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="4" fill="#38bdf8"><title>' + esc(recent[i].date + ': ' + v + ' ' + unit) + '</title></circle>';
+    if (i && values[i-1] !== null) h += '<line x1="' + x(i-1) + '" y1="' + y(values[i-1]) + '" x2="' + x(i) + '" y2="' + y(v) + '" stroke="#c6f432" stroke-width="2"/>';
+    h += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="4" fill="#c6f432"><title>' + esc(recent[i].date + ': ' + v + ' ' + unit) + '</title></circle>';
   });
   h += '<text x="42" y="184" fill="#cbd5e1" font-size="11">' + esc(fmtShort(recent[0].date)) + '</text>';
   if (recent.length>1) h += '<text x="312" y="184" text-anchor="end" fill="#cbd5e1" font-size="11">' + esc(fmtShort(recent[recent.length-1].date)) + '</text>';
@@ -1646,6 +1772,12 @@ function renderMonth(){
     html += '</div>';
   }
 
+  return html + calendarFooter();
+}
+// The schedule's rules and the "tap a day" hint: under both calendar views.
+function calendarFooter(){
+  const today = todayStr();
+  let html = '';
   if (workoutMode === 'gym'){
     html += '<div class="rule"><b>Mon–Fri · Upper A → Lower A → Upper B → Lower B</b><br>'
       + 'Weekends off. Missed workouts move to the next weekday. Starts September 21.<br>'
@@ -1658,8 +1790,123 @@ function renderMonth(){
     const bi = blockInfo(today);
     html += '<div class="block-note">Exercise block <b>' + bi.variant + '</b> · week ' + bi.week + ' of ' + bi.total + '</div>';
   }
-  html += '<div class="hint">Tap any day to change what it is.</div>';
+  html += '<div class="hint">' + (viewState.calView === 'month' ? 'Tap any day to change what it is.' : 'Tap a workout to open it; tap a rest day to change it.') + '</div>';
   return html;
+}
+
+// ------------------------------------------
+// v59: Calendar week list (the Calendar tab's default view)
+// ------------------------------------------
+// "DEC 14 – 20", or "NOV 30 – DEC 6" across a month end.
+function weekRangeLabel(from, to){
+  const m = ds => fromStr(ds).toLocaleDateString('en-US', { month:'short' }).toUpperCase();
+  const d = ds => fromStr(ds).getDate();
+  return m(from) + ' ' + d(from) + ' – ' + (m(from) === m(to) ? '' : m(to) + ' ') + d(to);
+}
+function renderWeekList(){
+  const today = todayStr();
+  const p = projection();
+  const monday = addDays(sundayOf(today), dowOf(today) === 0 ? -6 : 1);   // weeks run Mon–Sun
+  let html = '';
+  [['This week', monday], ['Next week', addDays(monday, 7)]].forEach(([title, start]) => {
+    html += '<div class="ag-week"><div class="ag-head"><span>' + title + '</span><span>' + weekRangeLabel(start, addDays(start, 6)) + '</span></div>';
+    for (let k = 0; k < 7; k++){
+      const ds = addDays(start, k);
+      const dt = fromStr(ds);
+      const type = getDayType(ds);
+      const date = '<span class="ag-date"><small>' + DAY_SHORT[dt.getDay()].toUpperCase() + '</small><b>' + dt.getDate() + '</b></span>';
+      if (type === 'Rest'){
+        html += '<button class="ag-day rest' + (ds === today ? ' today' : '') + '" onclick="openDayModal(\'' + ds + '\')">' + date
+          + '<span class="ag-main"><span class="ag-note">Rest</span></span></button>';
+        continue;
+      }
+      const plan = getPlan(ds) || [];
+      const logged = hasLog(ds);
+      let badge = '';
+      if (logged) badge = '<span class="ag-badge">Done</span>';
+      else if (ds === today) badge = '<span class="ag-badge today">Today</span>';
+      else if (ds === p.firstDate) badge = '<span class="ag-badge">Next</span>';
+      const past = ds < today && !logged;
+      html += '<button class="ag-day' + (ds === today ? ' today' : '') + '"' + (past ? ' style="opacity:.55"' : '')
+        + ' onclick="goToDay(\'' + ds + '\')">' + date
+        + '<span class="ag-bar" style="background:' + typeColor(type) + '"></span>'
+        + '<span class="ag-main"><span class="ag-type">' + esc(typeLabel(type)) + '</span>'
+        + '<span class="ag-note">' + esc(plan.map(e => e.exercise).join(', ')) + '</span></span>' + badge + '</button>';
+    }
+    html += '</div>';
+  });
+  return html + calendarFooter();
+}
+
+// v59: the on-screen back arrow on a workout day goes where Android's back
+// button would: the screen it was opened from (Today or the Calendar).
+function screenBack(){
+  if (navStack.length) navApply(navStack.pop());
+  else backToMonth();
+}
+
+// ------------------------------------------
+// v59: Today (home screen)
+// ------------------------------------------
+function renderToday(){
+  const today = todayStr();
+  const p = projection();
+  const workToday = getDayType(today) !== 'Rest';
+  const ds = workToday ? today : p.firstDate;
+  let h = '';
+  if (ds){
+    const type = getDayType(ds);
+    const plan = getPlan(ds) || [];
+    const sets = plan.reduce((a, e) => a + (Number(e.sets) || 0), 0);
+    const done = plan.filter((e, i) => isDone(ds, i)).length;
+    const allDone = plan.length > 0 && done === plan.length;
+    const started = hasLog(ds);
+    const label = ds === today ? (allDone ? 'Today’s workout · done' : 'Today’s workout') : 'Rest day · next workout';
+    h += '<div class="td-hero"><div class="td-label">' + label + '</div>'
+      + '<div class="td-type" style="color:' + typeColor(type) + '">' + esc(typeLabel(type)) + '</div>'
+      + '<div class="td-sub">' + (ds === today ? '' : esc(fmtLong(ds)) + ' · ') + plan.length + ' exercise' + (plan.length === 1 ? '' : 's')
+      + ' · ' + sets + ' sets' + (started ? ' · ' + done + ' of ' + plan.length + ' done' : '') + '</div></div>';
+    if (plan.length){
+      h += '<div class="td-lifts">';
+      plan.slice(0, 3).forEach((e, i) => {
+        const w = getWeight(ds, i, e.exercise);
+        const num = w !== '' && !isNaN(parseFloat(w));
+        h += '<div class="td-lift"><b>' + esc(w || '—') + '</b><span>' + esc(e.exercise) + (num ? ', lb' : '') + '</span></div>';
+      });
+      h += '</div>';
+    }
+    const go = ds !== today ? 'Preview' : allDone ? 'Review workout' : started ? 'Continue workout' : 'Start workout';
+    h += '<button class="td-go' + (ds !== today ? ' secondary' : '') + '" onclick="goToDay(\'' + ds + '\')">'
+      + (ds === today && !allDone ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>' : '') + go + '</button>';
+  } else {
+    h += '<div class="td-hero"><div class="td-label">Nothing scheduled</div><div class="td-type">Rest</div>'
+      + '<div class="td-sub">Open the Calendar to plan a workout.</div></div>';
+  }
+
+  // Food at a glance: what's left, protein to go, and eaten vs burned once burned is added.
+  const totals = foodTotalsForDay(today);
+  const goals = food.goals || { kcal: 2200, proteinG: 160 };
+  const left = Math.round((goals.kcal || 0) - totals.kcal);
+  const pToGo = Math.max(0, Math.round((goals.proteinG || 0) - totals.proteinG));
+  const burned = burnedFor(today);
+  const diff = burned != null ? Math.round(totals.kcal) - burned : null;
+  h += '<div class="td-card"><div class="td-card-head"><span>Food today</span>'
+    + '<button class="td-link" onclick="switchSection(\'food\')">Log meal</button></div><div class="td-stats">'
+    + '<div><b' + (left < 0 ? ' class="over"' : '') + '>' + fmtKcal(left) + '</b><span>' + (left < 0 ? 'kcal over ' : 'kcal left of ') + fmtKcal(goals.kcal || 0) + '</span></div>'
+    + '<div><b>' + pToGo + ' g</b><span>protein to go</span></div>'
+    + '<div><b>' + (diff == null ? '—' : (diff < 0 ? '−' : diff > 0 ? '+' : '') + fmtKcal(diff)) + '</b><span>' + (diff == null ? 'burned not added' : 'vs ' + fmtKcal(burned) + ' burned') + '</span></div>'
+    + '</div></div>';
+
+  // This week's workouts as a row of bars: done, today, still to come.
+  const monday = addDays(sundayOf(today), dowOf(today) === 0 ? -6 : 1);
+  const week = [];
+  for (let k = 0; k < 7; k++){ const d = addDays(monday, k); if (getDayType(d) !== 'Rest') week.push(d); }
+  if (week.length){
+    const n = week.filter(hasLog).length;
+    h += '<div class="td-week-head">This week · ' + n + ' of ' + week.length + ' done</div><div class="td-week">'
+      + week.map(d => '<i class="' + (hasLog(d) ? 'done' : d === today ? 'today' : '') + '"></i>').join('') + '</div>';
+  }
+  return h;
 }
 
 // ------------------------------------------
@@ -1667,8 +1914,9 @@ function renderMonth(){
 // ------------------------------------------
 function renderDayView(ds){
   const type = getDayType(ds);
-  let h = '<div class="day-back"><button onclick="backToMonth()">← Calendar</button>'
-    + '<span class="day-back-title">' + DAY_NAMES[dowOf(ds)] + ' · ' + fmtLong(ds) + '</span></div>';
+  let h = '<div class="day-back"><button onclick="screenBack()" aria-label="Back">←</button>'
+    + '<span class="day-back-title">' + esc(kickerDate(ds)) + (ds === todayStr() ? ' · today' : '')
+    + '<b>' + esc(type === 'Rest' ? 'Rest day' : typeLabel(type)) + '</b></span></div>';
 
   if (type === 'Rest'){
     h += '<div class="rest-day"><div class="icon">😴</div>'
@@ -2270,7 +2518,10 @@ function switchSection(section){
   if (!SECTIONS.includes(section)) return;
   const prev = navSnapshot();
   viewState.section = section;
-  // Hide workout-only chrome on Food and Admin; mirror the existing goToDay/backToMonth pattern.
+  // v59: the Calendar tab always opens on the calendar, not a workout day
+  // left open earlier (Today's "Continue workout" goes back to that).
+  if (section === 'workout' && viewState.mode === 'day') viewState.mode = 'monthly';
+  // Hide workout-only chrome on Today, Food and More; mirror the existing goToDay/backToMonth pattern.
   ['view-bar','mode-toggle'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = section === 'workout' ? '' : 'none';
@@ -4405,8 +4656,8 @@ let syncState = { status:'idle', detail:'' };
 // the Admin tab itself — otherwise they'd be invisible from Workout and Food.
 function setSyncStatus(status, detail){
   syncState = { status, detail: detail || '' };
-  const seg = document.getElementById('admin-seg');
-  if (seg) seg.textContent = '⚙️ Admin' + (SYNC_BADGE[status] ? ' ' + SYNC_BADGE[status] : '');
+  const badge = document.getElementById('admin-badge');      // v59: on the "More" tab
+  if (badge) badge.textContent = SYNC_BADGE[status] || '';
   if (viewState.section === 'admin') render();
 }
 const SYNC_BADGE = { offline: '📴', error: '⚠️', conflict: '⚠️' };
@@ -4899,7 +5150,7 @@ window.addEventListener('scroll', updateScrollTodayBtn, { passive:true });
 // ==========================================
 loadState();
 document.querySelectorAll('.mode-seg').forEach(b => b.classList.toggle('active', b.dataset.mode === workoutMode));
-document.querySelectorAll('.view-seg').forEach(b => b.classList.toggle('active', b.dataset.view === viewState.mode));
+document.querySelectorAll('.view-seg').forEach(b => b.classList.toggle('active', b.dataset.cal === viewState.calView));
 document.querySelectorAll('.section-seg').forEach(b => b.classList.toggle('active', b.dataset.section === viewState.section));
 ['view-bar','mode-toggle'].forEach(id => {
   const el = document.getElementById(id);

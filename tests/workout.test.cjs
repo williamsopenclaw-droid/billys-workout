@@ -235,7 +235,7 @@ ok(!dailyTrend.el('modal').innerHTML.includes('Exercise settings'));
 // Calendar-only overview and month navigation remain read-only.
 ok(!html.includes('data-view="weekly"'));
 ok(!html.includes('🗓 Monthly'));
-ok(html.includes('🗓 Calendar'));
+ok(html.includes('data-cal="week"') && html.includes('data-cal="month"'));   // v59: Week / Month
 const controlsMarkup=html.slice(html.indexOf('<div class="view-bar"'),html.indexOf('<div class="ios-guide"'));
 ok(controlsMarkup.includes('id="mode-toggle"'));
 ok(!controlsMarkup.includes('navPeriod('));
@@ -398,12 +398,12 @@ const blobBefore=nav.memory.get('caprica_workout_v2');
 nav.run("switchSection('food');setFoodTab('history')");
 eq(JSON.parse(nav.memory.get('caprica_workout_sync_meta')).dirty,false);
 eq(nav.memory.get('caprica_workout_v2'),blobBefore);
-eq(JSON.parse(nav.memory.get('caprica_workout_v2_view')),{section:'food',foodTab:'history'});
+eq(JSON.parse(nav.memory.get('caprica_workout_v2_view')),{section:'food',foodTab:'history',calView:'week'});
 nav.run("addMealToDay('2026-09-23',{id:'n1',name:'Apple',items:[{kcal:95}]})");
 eq(JSON.parse(nav.memory.get('caprica_workout_sync_meta')).dirty,true);        // real edits still do
 eq(JSON.parse(nav.memory.get('caprica_workout_v2')).viewState,undefined);
 const navReload=app('2026-09-23',JSON.parse(nav.memory.get('caprica_workout_v2')));
-eq(navReload.run("viewState.section"),'workout');                              // prefs are this device's only
+eq(navReload.run("viewState.section"),'today');                                // prefs are this device's only (v59: opens on Today)
 // A v36-37 blob's synced viewState is a first-load fallback; this device's own prefs win over it.
 const oldView={...fSaved,viewState:{section:'food',foodTab:'saved'}};
 eq(app('2026-09-23',oldView).run("[viewState.section,viewState.foodTab]"),['food','saved']);
@@ -769,7 +769,7 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   const toolbar=html.slice(html.indexOf('<div class="toolbar">'),html.indexOf('<div class="view-bar"'));
   for (const f of ['exportCSV()','exportBackup()','openSyncModal()',"'restore-file').click()"]) ok(!toolbar.includes(f));
   ok(toolbar.includes('id="restore-file"')); ok(toolbar.includes('id="install-btn"'));
-  ok(html.includes('data-section="admin" id="admin-seg"'));
+  ok(html.includes('data-section="admin" id="admin-seg"')); ok(html.includes('id="admin-badge"'));
   // Switching to Admin is navigation: remembered per device, never saved or synced.
   ad.memory.set('caprica_workout_sync_key','bw-'+'0'.repeat(48));
   ad.memory.set('caprica_workout_sync_meta',JSON.stringify({syncedAt:'t1',dirty:false,lastSync:'2026-09-25T10:00:00'}));
@@ -789,12 +789,12 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   // Without sync: an invitation to set it up instead of status.
   const noSync=app('2026-09-25'); noSync.run("switchSection('admin')");
   ok(noSync.el('workout-container').innerHTML.includes('Set up sync')); ok(!noSync.el('workout-container').innerHTML.includes('Sync now'));
-  // Sync problems show on the Admin tab label from anywhere, and on the page; details are escaped.
-  ad.run("setSyncStatus('offline')"); ok(ad.el('admin-seg').textContent.includes('📴'));
-  ad.run("setSyncStatus('error','<img src=x>')"); ok(ad.el('admin-seg').textContent.includes('⚠️'));
+  // Sync problems show on the More (Admin) tab's badge from anywhere, and on the page; details are escaped.
+  ad.run("setSyncStatus('offline')"); ok(ad.el('admin-badge').textContent==='📴');
+  ad.run("setSyncStatus('error','<img src=x>')"); ok(ad.el('admin-badge').textContent==='⚠️');
   ok(ad.el('workout-container').innerHTML.includes('Last attempt failed: &lt;img')); ok(!ad.el('workout-container').innerHTML.includes('<img src=x>'));
-  ad.run("setSyncStatus('ok')"); eq(ad.el('admin-seg').textContent,'⚙️ Admin');
-  ad.run("switchSection('food');setSyncStatus('conflict')"); ok(ad.el('admin-seg').textContent.includes('⚠️'));
+  ad.run("setSyncStatus('ok')"); eq(ad.el('admin-badge').textContent,'');   // v59: badge cleared, label untouched
+  ad.run("switchSection('food');setSyncStatus('conflict')"); ok(ad.el('admin-badge').textContent==='⚠️');
   ok(!ad.el('workout-container').innerHTML.includes('Claude inbox'));                  // didn't redraw Admin over Food
   ad.run("switchSection('admin');setSyncStatus('ok')");
   // Unsynced changes and a stale sync are shown.
@@ -1345,18 +1345,18 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   // Screens: back retraces them in reverse, one per press, then warns.
   const bn=app('2026-09-25');
   const blob0=bn.memory.get('caprica_workout_v2');
-  bn.run("switchSection('workout')"); eq(bn.run("navStack.length"),0);           // no change, nothing recorded
+  bn.run("switchSection('today')"); eq(bn.run("navStack.length"),0);             // no change, nothing recorded (v59: the app opens on Today)
   bn.run("switchSection('food');setFoodTab('history');setFoodDay('2026-09-22')");
   eq(bn.run("[viewState.section,viewState.foodTab,viewState.foodDay]"),['food','today','2026-09-22']);
   bn.hist.back(); eq(bn.run("[viewState.section,viewState.foodTab,viewState.foodDay]"),['food','history',null]);
   bn.hist.back(); eq(bn.run("[viewState.section,viewState.foodTab]"),['food','today']);
-  bn.hist.back(); eq(bn.run("viewState.section"),'workout'); eq(bn.el('view-bar').style.display,'');
+  bn.hist.back(); eq(bn.run("viewState.section"),'today'); eq(bn.el('view-bar').style.display,'none');   // calendar bars stay off Today
   eq(bn.run("navStack.length"),0); ok(!bn.hist.closed); eq(bn.hist.entries.length,2);
   bn.hist.back(); ok(toastOf(bn).includes('Press back again')); ok(!bn.hist.closed);
   eq(bn.memory.get('caprica_workout_v2'),blob0);                                   // navigation is never saved as data
-  eq(JSON.parse(bn.memory.get('caprica_workout_v2_view')).section,'workout');     // but the view pref follows
+  eq(JSON.parse(bn.memory.get('caprica_workout_v2_view')).section,'today');       // but the view pref follows
   // Workout day view: back returns to the calendar, with its bars shown again.
-  const bd=app('2026-09-25');
+  const bd=app('2026-09-25'); bd.memory.set('caprica_workout_v2_view',JSON.stringify({section:'workout'})); bd.run("loadState()");
   bd.run("goToDay('2026-09-22')"); eq(bd.el('view-bar').style.display,'none');
   bd.hist.back(); ok(bd.run("viewState.mode")!=='day'); eq(bd.el('view-bar').style.display,''); eq(bd.el('mode-toggle').style.display,'');
   // The on-screen "Calendar" / "Back to today" buttons pop rather than push,
@@ -1488,6 +1488,73 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   nc.run("viewState.foodMonth='2024-02-01'"); ok(nc.run('renderFoodCalendar()').includes('data-ds="2024-02-29"'));
   nc.run("applyViewPrefs({section:'food',foodTab:'calendar'})"); eq(nc.run('viewState.foodTab'),'calendar');
   nc.run("setFoodTab('history')"); ok(nc.run('renderFood()').includes('← Calendar'));
+  // --- v59 look: Today home, bottom tabs, Calendar week list ---
+  // The tab bar: Today / Calendar / Food / More, in that order; More keeps the Admin id.
+  const tabs=html.slice(html.indexOf('<nav class="tabbar"'),html.indexOf('</nav>'));
+  eq(tabs.match(/data-section="(\w+)"/g),['data-section="today"','data-section="workout"','data-section="food"','data-section="admin"']);
+  ok(!html.includes('<div class="header">'));
+  // A fresh install opens on Today (Wed Sep 23 = Upper A, the first gym day; 3 workouts that week).
+  const td=app('2026-09-23');
+  eq(td.run("viewState.section"),'today'); eq(td.el('view-bar').style.display,'none');
+  eq(td.el('screen-title').textContent,'Today'); eq(td.el('screen-kicker').textContent,'WED · SEP 23');
+  let tdh=td.el('workout-container').innerHTML;
+  for (const t of ['Today’s workout','Upper A','Start workout','Food today','2,200</b><span>kcal left of 2,200','160 g</b><span>protein to go','burned not added','This week · 0 of 3 done'])
+    ok(tdh.includes(t),t);
+  ok(tdh.includes('color:#ff9f5a'));                                             // upper-body orange
+  // Fuel: what's left, then eaten vs burned once burned is added; over the goal reads as "over".
+  td.run("addMealToDay('2026-09-23',{id:'n1',name:'Apple',items:[{kcal:95,proteinG:0}]});setBurned('2026-09-23',2500);render()");
+  tdh=td.el('workout-container').innerHTML;
+  ok(tdh.includes('2,105</b><span>kcal left of 2,200')); ok(tdh.includes('−2,405</b><span>vs 2,500 burned'));
+  td.run("addMealToDay('2026-09-23',{id:'n2',name:'Feast',items:[{kcal:3000}]});render()");
+  ok(td.el('workout-container').innerHTML.includes('class="over">895</b><span>kcal over 2,200'));
+  // Start opens today's workout in the Calendar tab; back (on screen or Android) returns to Today.
+  const tdBlob=td.memory.get('caprica_workout_v2');
+  td.run("goToDay('2026-09-23')");
+  eq(td.run("[viewState.section,viewState.mode]"),['workout','day']); ok(td.el('screen-head').classList.contains('hidden'));
+  ok(td.el('workout-container').innerHTML.includes('onclick="screenBack()"'));
+  td.run("screenBack()"); eq(td.run("[viewState.section,viewState.mode]"),['today','monthly']); eq(td.el('view-bar').style.display,'none');
+  ok(!td.el('screen-head').classList.contains('hidden'));
+  td.run("goToDay('2026-09-23')"); td.hist.back(); eq(td.run("viewState.section"),'today');
+  eq(td.memory.get('caprica_workout_v2'),tdBlob);                                // navigating is never a data change
+  // With nothing to go back to, the on-screen arrow lands on the calendar.
+  td.run("goToDay('2026-09-23');navStack.length=0;screenBack()"); eq(td.run("[viewState.section,viewState.mode]"),['workout','monthly']);
+  // Once a set is logged: "Continue", progress on the hero and the week bar.
+  td.run("switchSection('today');onRepChange({value:'8'},'2026-09-23',0,0)");
+  tdh=td.el('workout-container').innerHTML;
+  ok(tdh.includes('Continue workout')); ok(tdh.includes('This week · 1 of 3 done')); ok(tdh.includes('<i class="done"></i>'));
+  // The Calendar tab always opens on the calendar, even after a day was left open.
+  td.run("goToDay('2026-09-23');switchSection('food');switchSection('workout')"); eq(td.run("viewState.mode"),'monthly');
+  // A weekend shows the next workout, as a preview.
+  const tw=app('2026-09-26'); const twh=tw.el('workout-container').innerHTML;
+  ok(twh.includes('Rest day · next workout')); ok(twh.includes('Monday, September 28')); ok(twh.includes('>Preview<')); ok(!twh.includes('Start workout'));
+  // Names are escaped on Today and the week list.
+  const tx=app('2026-09-23'); tx.run("S().dayPlans['2026-09-23']=[{exercise:'<img src=x>',sets:2,muscle:'Chest'}];render()");
+  ok(tx.el('workout-container').innerHTML.includes('&lt;img src=x&gt;')); ok(!tx.el('workout-container').innerHTML.includes('<img src=x>'));
+  tx.run("switchSection('workout')"); ok(!tx.el('workout-container').innerHTML.includes('<img src=x>'));
+  // Calendar tab: week list by default (this week and next, Mon–Sun), month grid one tap away.
+  const tc=app('2026-09-23');
+  tc.memory.set('caprica_workout_sync_key','bw-'+'0'.repeat(48));
+  tc.memory.set('caprica_workout_sync_meta',JSON.stringify({syncedAt:'t1',dirty:false}));
+  const tcBlob=tc.memory.get('caprica_workout_v2');
+  tc.run("switchSection('workout')");
+  eq(tc.el('screen-title').textContent,'Schedule'); eq(tc.el('view-bar').style.display,'');
+  let tch=tc.el('workout-container').innerHTML;
+  for (const t of ['This week','SEP 21 – 27','Next week','SEP 28 – OCT 4','ag-badge today','Workout trends']) ok(tch.includes(t),t);
+  ok(tch.includes('goToDay(\'2026-09-24\')')); ok(tch.includes('openDayModal(\'2026-09-27\')')); ok(!tch.includes('calendar-month-nav'));
+  tc.run("setCalView('month')"); ok(tc.el('workout-container').innerHTML.includes('calendar-month-nav'));
+  eq(JSON.parse(tc.memory.get('caprica_workout_v2_view')).calView,'month');
+  tc.run("setCalView('bogus')"); eq(tc.run("viewState.calView"),'month');
+  eq(tc.memory.get('caprica_workout_v2'),tcBlob); eq(JSON.parse(tc.memory.get('caprica_workout_sync_meta')).dirty,false);
+  eq(tc.run("navStack.length"),1);                                               // the view switch isn't a back step
+  const tcr=app('2026-09-23'); tcr.memory.set('caprica_workout_v2_view',JSON.stringify({section:'workout',calView:'month'})); tcr.run("loadState();render()");
+  ok(tcr.el('workout-container').innerHTML.includes('calendar-month-nav'));
+  const tcj=app('2026-09-23'); tcj.memory.set('caprica_workout_v2_view',JSON.stringify({section:'workout',calView:'<x>'})); tcj.run("loadState()"); eq(tcj.run("viewState.calView"),'week');
+  // Sunday belongs to the week that started the Monday before.
+  ok(app('2026-09-27').run("renderWeekList()").includes('SEP 21 – 27'));
+  // Headings for the other tabs.
+  tc.run("switchSection('food')"); eq(tc.el('screen-title').textContent,'Food');
+  tc.run("switchSection('admin')"); eq(tc.el('screen-title').textContent,'More');
+
   finished=true;
-  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button and calories burned.');
+  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list.');
 })().catch(e=>{console.error(e);process.exit(1);});

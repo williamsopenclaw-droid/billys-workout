@@ -4,8 +4,8 @@
   "description": "Weekday upper/lower workouts, independent travel routines, and offline logging.",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#0e1012",
+  "theme_color": "#0e1012",
   "orientation": "portrait",
   "icons": [
     {

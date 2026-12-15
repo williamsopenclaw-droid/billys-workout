@@ -1,4 +1,4 @@
-const VERSION = 'v58';
+const VERSION = 'v59';
 const CACHE = `billys-workout-${VERSION}`;
 const ASSETS = [
   'index.html',
@@ -37,6 +37,22 @@ self.addEventListener('fetch', e => {
           return response;
         })
         .catch(() => caches.match(e.request))
+    );
+    return;
+  }
+  // v59: the Barlow fonts come from Google Fonts. Keep a copy the first time
+  // they load so the app looks the same offline; without one, the page falls
+  // back to the system font. Font files never change at a given URL.
+  const host = new URL(e.request.url).hostname;
+  if (host === 'fonts.googleapis.com' || host === 'fonts.gstatic.com'){
+    e.respondWith(
+      caches.match(e.request).then(cached => cached || fetch(e.request).then(response => {
+        if (response.ok || response.type === 'opaque'){
+          const clone = response.clone();
+          caches.open(CACHE).then(cache => cache.put(e.request, clone));
+        }
+        return response;
+      }))
     );
     return;
   }
