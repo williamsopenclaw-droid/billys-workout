@@ -1554,7 +1554,92 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   // Headings for the other tabs.
   tc.run("switchSection('food')"); eq(tc.el('screen-title').textContent,'Food');
   tc.run("switchSection('admin')"); eq(tc.el('screen-title').textContent,'More');
+  // --- v60 logger: one exercise at a time ---
+  // Wed Sep 23 = Upper A in its 2-set ramp; bench starts at 150, steps of 5.
+  const lg=app('2026-09-23');
+  lg.memory.set('caprica_workout_sync_key','bw-'+'0'.repeat(48));
+  lg.memory.set('caprica_workout_sync_meta',JSON.stringify({syncedAt:'t1',dirty:false}));
+  lg.run("saveState()"); lg.memory.set('caprica_workout_sync_meta',JSON.stringify({syncedAt:'t1',dirty:false}));
+  const lgBlob=lg.memory.get('caprica_workout_v2');
+  const LD='2026-09-23', lgH=()=>lg.el('workout-container').innerHTML;
+  lg.run("goToDay('"+LD+"')");
+  let h=lgH();
+  for (const t of ['id="logger"','Upper A · 1 of 5<','Barbell Bench Press','Set 1 of 2 · target 6-10','First time logging this one.','id="lg-weight" type="text" inputmode="decimal" value="150"','id="lg-reps" type="text" inputmode="numeric" value="6"','Done · rest','<details class="table-fold">','Exercises'])
+    ok(h.includes(t),t);
+  ok(h.indexOf('id="logger"') < h.indexOf('sheet-header'));                      // the table folds away below
+  ok(h.indexOf('Before workout') < h.indexOf('id="logger"'));
+  // Steppers change the draft only: nothing saved, not a back step.
+  const navLen=lg.run("navStack.length");
+  lg.run("logStep('reps',1);logStep('reps',1);logStep('weight',1)");
+  h=lgH(); ok(h.includes('value="155"')); ok(h.includes('id="lg-reps" type="text" inputmode="numeric" value="8"'));
+  lg.run("logGo('"+LD+"',2);logGo('"+LD+"',0)");
+  eq(lg.memory.get('caprica_workout_v2'),lgBlob); eq(lg.run("navStack.length"),navLen);
+  eq(JSON.parse(lg.memory.get('caprica_workout_sync_meta')).dirty,false);
+  // Done logs the set (and the changed weight), saves, and starts the main-lift rest.
+  lg.run("logStep('reps',1);logStep('reps',1);logStep('weight',1);logDone()");
+  eq(lg.run("S().sessionLog['"+LD+"'][0].reps"),[8]); eq(lg.run("S().sessionLog['"+LD+"'][0].weight"),'155');
+  eq(lg.run("S().dayTypes['"+LD+"']"),'Upper A');                                // the day is pinned
+  eq(JSON.parse(lg.memory.get('caprica_workout_sync_meta')).dirty,true);         // a real edit syncs
+  eq(lg.run("restTimer.total"),150);
+  h=lgH(); ok(h.includes('Set 2 of 2')); ok(h.includes('id="rest-left">2:30')); ok(h.includes('id="lg-reps" type="text" inputmode="numeric" value="8"'));
+  ok(h.includes('<button class="done"'));
+  lg.run("restAdd(30)"); eq(lg.run("Math.round((restTimer.endsAt-Date.now())/1000)"),180);
+  // The last set finishes the exercise and moves on (pull-ups: bodyweight, no weight stepper).
+  lg.run("logDone()");
+  eq(lg.run("S().sessionLog['"+LD+"'][0].done"),true); eq(lg.run("loggerIndex('"+LD+"')"),1);
+  h=lgH(); ok(h.includes('Upper A · 2 of 5<')); ok(h.includes('Bodyweight')); ok(!h.includes('id="lg-weight"')); ok(h.includes('✓ Barbell Bench Press'));
+  // Fix an earlier set: tap its dot, change it, save. No rest for an edit.
+  lg.run("restSkip();logPickSet('"+LD+"',0,0)");
+  h=lgH(); ok(h.includes('Save set 1')); ok(h.includes('id="lg-reps" type="text" inputmode="numeric" value="8"'));
+  lg.run("logType('reps','9');logDone()");
+  eq(lg.run("S().sessionLog['"+LD+"'][0].reps"),[9,8]); eq(lg.run("restTimer"),null);
+  // Bad numbers are refused and change nothing.
+  const lgBefore=lg.memory.get('caprica_workout_v2');
+  for (const bad of ["logSet('"+LD+"',0,0,'abc',5)","logSet('"+LD+"',0,0,'',-1)","logSet('"+LD+"',0,0,'',1.5)","logSet('"+LD+"',0,2,'',5)","logSet('"+LD+"',9,0,'',5)","logSet('"+LD+"',0,0,'5000',5)"])
+    eq(lg.run(bad),false,bad);
+  eq(lg.memory.get('caprica_workout_v2'),lgBefore);
+  lg.run("logGo('"+LD+"',0);logType('reps','x');logType('weight','<b>')"); eq(lg.run("[logDraft.weight,logDraft.reps]"),['155',8]); ok(!lgH().includes('&lt;b&gt;'));
+  // Rest runs out: the timer clears, the phone buzzes if it can, and says so.
+  lg.run("restStart(60);restTimer.endsAt=Date.now()-1;restUpdate()");
+  eq(lg.run("restTimer"),null); ok(lg.el('toast').textContent.includes('Rest done'));
+  // Next time: "Last time" and the steppers start from that session.
+  lg.run("S().dayTypes['2026-09-29']='Upper A';invalidateProjection()");
+  const lgB2=lg.memory.get('caprica_workout_v2');
+  const later=lg.run("renderLogger('2026-09-29')");
+  ok(later.includes('Last time, Sep 23: 155 × 9, 8')); ok(later.includes('id="lg-reps" type="text" inputmode="numeric" value="9"')); ok(later.includes('value="155"'));
+  eq(lg.memory.get('caprica_workout_v2'),lgB2);                                  // rendering never writes
+  // Gym days ask before raising a weight once every set hits the top.
+  const up=app('2026-09-23'); up.run("goToDay('"+LD+"');logType('reps','10');logDone();logType('reps','10');logDone()");
+  ok(up.run("renderLogger('"+LD+"')").includes('Every set hit 10')===false);      // moved on to pull-ups
+  ok(up.run("logGo('"+LD+"',0);renderLogger('"+LD+"')").includes('Every set hit 10 — raise the weight next time?'));
+  eq(up.run("getProgression()['Barbell Bench Press'].weight"),'150');             // not raised until approved
+  // Finishing every exercise ends the workout: no rest, a toast, all ticked.
+  for (let k=0;k<5;k++) up.run("logGo('"+LD+"',"+k+");while(firstOpenSet('"+LD+"',"+k+",getPlan('"+LD+"')["+k+"])!==-1){logType('reps','8');logDone();}");
+  eq(up.run("restTimer"),null); ok(up.el('toast').textContent.includes('Workout done')); ok(up.el('workout-container').innerHTML.includes('All exercises done'));
+  ok(up.el('workout-container').innerHTML.includes('Workout finished'));
+  // Logging without touching the weight still pins the day (and today's load).
+  const lp=app('2026-09-23'); lp.run("goToDay('"+LD+"');logDone()");
+  eq(lp.run("S().dayTypes['"+LD+"']"),'Upper A'); eq(lp.run("S().sessionLog['"+LD+"'][0].weight"),'150'); eq(lp.run("S().sessionLog['"+LD+"'][0].reps"),[6]);
+  // An approved raise rolls back when a set is edited below the top, as in the table.
+  const rb=app('2026-09-23'); rb.run("goToDay('"+LD+"');logType('reps','10');logDone();logType('reps','10');logDone()");
+  rb.run("getSession('"+LD+"',0).progressed=true;getSession('"+LD+"',0).progressedFrom=150;getProgression()['Barbell Bench Press'].weight='155'");
+  rb.run("logPickSet('"+LD+"',0,1);logType('reps','8');logDone()");
+  eq(rb.run("getProgression()['Barbell Bench Press'].weight"),'150'); ok(rb.el('toast').textContent.includes('back to 150'));
+  // Timed exercises count seconds in fives.
+  const pk=app('2026-09-23'); pk.run("goToDay('2026-09-24');logGo('2026-09-24',4)");
+  ok(pk.el('workout-container').innerHTML.includes('<span>SEC</span>')); pk.run("logStep('reps',1)");
+  ok(pk.el('workout-container').innerHTML.includes('id="lg-reps" type="text" inputmode="numeric" value="25"'));
+  // Names and cues are escaped.
+  const lx=app('2026-09-23'); lx.run("S().dayPlans['"+LD+"']=[{exercise:'<img src=x>',sets:2,muscle:'Chest',cue:'<b>cue</b>'}];goToDay('"+LD+"')");
+  const lxh=lx.el('workout-container').innerHTML; ok(!lxh.includes('<img src=x>')); ok(!lxh.includes('<b>cue</b>')); ok(lxh.includes('&lt;b&gt;cue'));
+  // A name with a quote, apostrophe or backslash can't break out of the table's inline handlers (pre-v60 bug).
+  const lq=app('2026-09-23'); lq.run("S().dayPlans['"+LD+"']=[{exercise:'Bad\"x\" O\\'Neil \\\\',sets:2,muscle:'Chest'}];goToDay('"+LD+"')");
+  const lqh=lq.el('workout-container').innerHTML;
+  ok(!lqh.includes('Bad"x'));
+  const handler=lqh.match(/onblur="(onWeightBlur\(this,[^"]*)"/)[1].replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+  eq(new Function('onWeightBlur','return '+handler.replace('this','null'))((e,d,i,n)=>n),'Bad"x" O\'Neil \\');
+
 
   finished=true;
-  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list.');
+  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list and the v60 logger.');
 })().catch(e=>{console.error(e);process.exit(1);});

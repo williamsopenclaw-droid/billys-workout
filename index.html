@@ -541,6 +541,49 @@ body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sa
 .ag-badge{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;flex-shrink:0;background:var(--card);color:var(--accent)}
 .ag-badge.today{background:var(--accent);color:var(--accent-ink)}
 .ag-badge.missed{color:var(--muted)}
+/* Workout logger (v60): one exercise at a time, thumb-sized controls. */
+.lg{background:var(--surface);border-radius:22px;padding:16px;margin:12px 0}
+.lg-top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px;font-size:13px;color:var(--muted);font-weight:600}
+.lg-top>span:first-child{white-space:nowrap}
+.lg-rest{display:flex;align-items:center;gap:6px;color:var(--text)}
+.lg-rest i{font-style:normal}
+@media(max-width:360px){.lg-rest i{display:none}.lg-rest{gap:4px}}
+.lg-rest b{font-family:var(--display);font-size:24px;color:var(--accent);font-variant-numeric:tabular-nums}
+.lg-rest button{border:none;background:var(--card);color:var(--text);border-radius:10px;padding:7px 10px;font:600 13px Barlow,system-ui,sans-serif;min-height:34px}
+.lg-name{font-family:var(--display);font-size:36px;font-weight:800;line-height:1.02;text-transform:uppercase;margin-top:6px}
+.lg-set{font-size:15px;color:var(--muted);margin-top:4px}
+.lg-dots{display:flex;gap:6px;margin:12px 0 10px}
+.lg-dots button{width:44px;height:22px;border:none;background:transparent;padding:8px 0;position:relative;cursor:pointer}
+.lg-dots button::after{content:'';position:absolute;left:4px;right:4px;top:8px;height:6px;border-radius:3px;background:var(--card)}
+.lg-dots button.now::after{background:var(--text)}
+.lg-dots button.done::after{background:var(--accent)}
+.lg-dots button.sel::before{content:'';position:absolute;left:4px;right:4px;bottom:-2px;height:2px;border-radius:1px;background:var(--muted)}
+.lg-last{font-size:14px;color:var(--muted);margin-bottom:14px}
+.lg-fixed{font-family:var(--display);font-size:28px;font-weight:700;text-align:center;padding:14px 0;margin-bottom:10px;background:var(--card);border-radius:16px}
+.lg-step{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;gap:8px;margin-bottom:10px}
+.lg-step>button{height:72px;border:none;border-radius:18px;background:var(--card);color:var(--text);font-size:34px;font-weight:500;cursor:pointer;touch-action:manipulation}
+.lg-step>button:active{background:var(--border)}
+.lg-step label{display:flex;flex-direction:column;align-items:center;min-width:0}
+.lg-step input{width:100%;background:transparent;border:none;color:var(--text);text-align:center;font-family:var(--display);font-size:60px;font-weight:800;line-height:1;padding:0;font-variant-numeric:tabular-nums}
+.lg-step input:focus{outline:2px solid var(--accent);border-radius:12px}
+.lg-step span{font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--muted)}
+.lg-done{display:block;width:100%;height:68px;margin-top:6px;border:none;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
+.lg-up{display:block;width:100%;margin-top:10px;padding:12px;border:1px solid var(--accent);border-radius:14px;background:transparent;color:var(--accent);font:600 14px Barlow,system-ui,sans-serif;cursor:pointer}
+.lg-how{margin-top:12px;font-size:14px;color:var(--muted)}
+.lg-how summary{cursor:pointer;padding:8px 0;font-weight:600}
+.lg-how div{margin-top:6px;line-height:1.45}
+.lg-links{display:flex;flex-wrap:wrap;gap:8px}
+.lg-links a,.lg-links button{border:none;background:var(--card);color:var(--text);border-radius:10px;padding:9px 12px;font:600 13px Barlow,system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.lg-next-head{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;margin:16px 0 8px}
+.lg-next{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.lg-next button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:12px 14px;border:none;border-radius:14px;background:var(--surface);color:var(--text);text-align:left;font-family:inherit;cursor:pointer}
+.lg-next button b{font-size:16px;font-weight:600}
+.lg-next button span{font-size:12px;color:var(--muted)}
+.lg-next button.cur{box-shadow:inset 0 0 0 2px var(--accent)}
+.lg-next button.fin b{color:var(--accent)}
+.table-fold{margin:8px 0 12px;background:var(--surface);border-radius:16px;padding:4px 12px}
+.table-fold summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--muted)}
+.table-fold[open]{padding-bottom:12px}
 /* Workout day header (v59) */
 .day-back{align-items:center;gap:12px;padding:16px 0 14px}
 .day-back button{width:44px;height:44px;padding:0;border:none;border-radius:14px;background:var(--surface);color:var(--text);font-size:20px;display:flex;align-items:center;justify-content:center}
@@ -960,7 +1003,7 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v59';
+const APP_VERSION = 'v60';
 // v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
 const SECTIONS = ['today', 'workout', 'food', 'admin'];
 // calView: the Calendar tab's week list or month grid (per device, like the tab).
@@ -1925,9 +1968,262 @@ function renderDayView(ds){
       + '<button class="tool-btn" style="margin-top:10px" onclick="openDayModal(\'' + ds + '\')">Change day</button>'
       + '</div>';
   } else {
-    h += renderDay(ds, ds === todayStr());
+    h += renderDay(ds, ds === todayStr(), true);
   }
   return h;
+}
+
+// ==========================================
+// WORKOUT LOGGER (v60, revamp gate 3)
+// ==========================================
+// One exercise at a time: big −/+ steppers prefilled from last time, a Done
+// button per set, and a rest timer. Writes go through logSet(), which keeps
+// every rule the table has (pin the day, pin today's load, progression).
+// What's on screen (which exercise, the draft numbers, the timer) is
+// session-only: never saved, never synced, not a back-button step.
+let logPos = null;      // { ds, i } — the exercise in the logger
+let logDraft = null;    // { ds, i, s, weight, reps } — numbers not yet logged
+let restTimer = null;   // { endsAt (ms), total (s) }
+const BAND_WEIGHTS = ['BW','Light','Medium','Heavy'];
+
+function setHasReps(sess, s){ return !!(sess && sess.reps && sess.reps[s] !== undefined && sess.reps[s] !== null && sess.reps[s] !== ''); }
+function loggedSetCount(ds, i, ex){ const sess = peekSession(ds, i); let n = 0; for (let s = 0; s < ex.sets; s++) if (setHasReps(sess, s)) n++; return n; }
+function firstOpenSet(ds, i, ex){ const sess = peekSession(ds, i); for (let s = 0; s < ex.sets; s++) if (!setHasReps(sess, s)) return s; return -1; }
+function exerciseFinished(ds, i, ex){ return isDone(ds, i) || firstOpenSet(ds, i, ex) === -1; }
+function isTimedExercise(ex, prog){ return ex.exercise === 'Plank' || /sec|\ds\b/i.test((prog && prog.range) || ex.range || ''); }
+// Main lifts are the first two of the day (that's how every plan is ordered).
+function restSecondsFor(i){ return i < 2 ? 150 : 75; }
+
+function loggerIndex(ds){
+  const plan = getPlan(ds) || [];
+  if (logPos && logPos.ds === ds && plan[logPos.i]) return logPos.i;
+  const open = plan.findIndex((ex, i) => !exerciseFinished(ds, i, ex));
+  return open === -1 ? Math.max(0, plan.length - 1) : open;
+}
+
+// The numbers the steppers start at for set s: what's logged, else last
+// time's same set, else the low end of the rep range.
+function loggerDraft(ds, i){
+  const ex = (getPlan(ds) || [])[i];
+  if (!ex) return null;
+  let s = firstOpenSet(ds, i, ex);
+  if (logDraft && logDraft.ds === ds && logDraft.i === i && logDraft.s < ex.sets) return logDraft;
+  const review = s === -1;           // every set logged and none picked: show the summary, not an edit
+  if (review) s = ex.sets - 1;
+  const sess = peekSession(ds, i);
+  const prev = getPreviousStats(ex.exercise, ds, i);
+  const prog = dayProgression(ds, ex);
+  let reps;
+  if (setHasReps(sess, s)) reps = Number(sess.reps[s]);
+  else if (s > 0 && setHasReps(sess, s - 1)) reps = Number(sess.reps[s - 1]);
+  else if (prev && prev.reps && prev.reps[s] != null && prev.reps[s] !== '') reps = Number(prev.reps[s]);
+  else reps = parseInt((prog && prog.range) || ex.range || '', 10) || 0;
+  return { ds, i, s, review, weight: String(getWeight(ds, i, ex.exercise) || ''), reps: Number.isFinite(reps) ? reps : 0 };
+}
+
+function renderLogger(ds){
+  const plan = getPlan(ds) || [];
+  if (!plan.length) return '';
+  const i = loggerIndex(ds);
+  const ex = plan[i];
+  const prog = dayProgression(ds, ex);
+  const d = loggerDraft(ds, i);
+  const sess = peekSession(ds, i);
+  const prev = getPreviousStats(ex.exercise, ds, i);
+  const timed = isTimedExercise(ex, prog);
+  const allLogged = firstOpenSet(ds, i, ex) === -1;
+  const editing = setHasReps(sess, d.s) && !d.review;
+  const range = (prog && prog.range) || ex.range || '';
+  let h = '<div class="lg" id="logger">';
+  h += '<div class="lg-top"><span>' + esc(typeLabel(getDayType(ds))) + ' · ' + (i + 1) + ' of ' + plan.length + '</span>';
+  if (restTimer){
+    const left = Math.max(0, Math.ceil((restTimer.endsAt - Date.now()) / 1000));
+    h += '<span class="lg-rest"><b id="rest-left">' + fmtRest(left) + '</b><i> rest</i>'
+      + '<button onclick="restAdd(30)" aria-label="Add 30 seconds">+30</button><button onclick="restSkip()">Skip</button></span>';
+  }
+  h += '</div>';
+  h += '<div class="lg-name">' + esc(ex.exercise) + '</div>';
+  h += '<div class="lg-set">' + (allLogged && !editing ? 'All ' + ex.sets + ' sets logged' : 'Set ' + (d.s + 1) + ' of ' + ex.sets)
+    + (range ? ' · target ' + esc(range) : '') + '</div>';
+  h += '<div class="lg-dots">';
+  for (let s = 0; s < ex.sets; s++){
+    const cls = setHasReps(sess, s) ? 'done' : (s === d.s ? 'now' : '');
+    h += '<button class="' + cls + (s === d.s ? ' sel' : '') + '" onclick="logPickSet(\'' + ds + '\',' + i + ',' + s + ')" aria-label="Set ' + (s + 1)
+      + (setHasReps(sess, s) ? ', logged ' + esc(sess.reps[s]) : '') + '"></button>';
+  }
+  h += '</div>';
+  if (prev){
+    const reps = (prev.reps || []).filter(r => r !== undefined && r !== null && r !== '');
+    h += '<div class="lg-last">Last time, ' + esc(fmtShort(prev.date)) + ': ' + (prev.weight ? esc(prev.weight) + ' × ' : '') + esc(reps.join(', ') || '—') + '</div>';
+  } else h += '<div class="lg-last">First time logging this one.</div>';
+
+  // Weight: numbers step by the exercise's increment; BW and bands are labels.
+  const band = BAND_WEIGHTS.includes(d.weight);
+  if (band){
+    h += '<div class="lg-fixed">' + (d.weight === 'BW' ? 'Bodyweight' : esc(d.weight) + ' band') + '</div>';
+  } else {
+    h += '<div class="lg-step"><button onclick="logStep(\'weight\',-1)" aria-label="Less weight">−</button>'
+      + '<label><input id="lg-weight" type="text" inputmode="decimal" value="' + esc(d.weight) + '" placeholder="—" onfocus="this.select()" onchange="logType(\'weight\',this.value)" aria-label="Weight"><span>LB</span></label>'
+      + '<button onclick="logStep(\'weight\',1)" aria-label="More weight">+</button></div>';
+  }
+  h += '<div class="lg-step"><button onclick="logStep(\'reps\',-1)" aria-label="Fewer ' + (timed ? 'seconds' : 'reps') + '">−</button>'
+    + '<label><input id="lg-reps" type="text" inputmode="numeric" value="' + esc(d.reps) + '" onfocus="this.select()" onchange="logType(\'reps\',this.value)" aria-label="' + (timed ? 'Seconds' : 'Reps') + '"><span>' + (timed ? 'SEC' : 'REPS') + '</span></label>'
+    + '<button onclick="logStep(\'reps\',1)" aria-label="More ' + (timed ? 'seconds' : 'reps') + '">+</button></div>';
+
+  const lastEx = i === plan.length - 1;
+  let label;
+  if (editing) label = 'Save set ' + (d.s + 1);
+  else if (d.s < ex.sets - 1) label = 'Done · rest';
+  else label = lastEx ? 'Done · finish' : 'Done · next exercise';
+  if (allLogged && !editing) h += '<button class="lg-done" onclick="logMove(1)">' + (lastEx ? 'Workout finished' : 'Next exercise →') + '</button>';
+  else h += '<button class="lg-done" onclick="logDone()">' + label + '</button>';
+
+  // A gym day only raises a weight when you approve it (Exercise settings).
+  if (isGymDay(ds) && prog && prog.top && allSetsAtTop(ds, i) && !(sess && sess.progressed) && !isNaN(parseFloat(getWeight(ds, i, ex.exercise))))
+    h += '<button class="lg-up" onclick="openExerciseModal(\'' + ds + '\',' + i + ')">Every set hit ' + esc(prog.top) + ' — raise the weight next time?</button>';
+
+  h += '<details class="lg-how"><summary>How to · video · settings</summary>'
+    + '<div>' + esc(ex.cue || (prog && prog.cue) || 'Use controlled reps and leave 2–3 reps in reserve.') + '</div>'
+    + '<div class="lg-links"><a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.exercise.replace(/'/g, '') + ' form tutorial') + '" target="_blank" rel="noopener">▶ Form video</a>'
+    + '<button onclick="openExerciseTrends(\'' + ds + '\',' + i + ')">Trends</button><button onclick="openExerciseModal(\'' + ds + '\',' + i + ')">Exercise settings</button></div></details>';
+  h += '</div>';
+
+  // Up next: every exercise, tap to jump. Done ones get a tick.
+  h += '<div class="lg-next-head">' + (plan.every((e, k) => exerciseFinished(ds, k, e)) ? 'All exercises done' : 'Exercises') + '</div><div class="lg-next">';
+  plan.forEach((e, k) => {
+    const w = getWeight(ds, k, e.exercise);
+    const p = dayProgression(ds, e);
+    h += '<button class="' + (k === i ? 'cur' : '') + (exerciseFinished(ds, k, e) ? ' fin' : '') + '" onclick="logGo(\'' + ds + '\',' + k + ')">'
+      + '<b>' + (exerciseFinished(ds, k, e) ? '✓ ' : '') + esc(e.exercise) + '</b><span>' + loggedSetCount(ds, k, e) + '/' + e.sets + ' sets · '
+      + esc((p && p.range) || e.range || '') + (w ? ' · ' + esc(w) + (isNaN(parseFloat(w)) ? '' : ' lb') : '') + '</span></button>';
+  });
+  h += '</div>';
+  return h;
+}
+function fmtRest(sec){ return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+
+// The mutation: log reps for one set (and the weight, if it changed).
+// Returns the progression result, or false when the numbers are invalid.
+function logSet(ds, i, s, weight, reps){
+  const plan = getPlan(ds) || [];
+  const ex = plan[i];
+  if (!ex || !Number.isInteger(s) || s < 0 || s >= ex.sets) return false;
+  const r = Number(reps);
+  if (!Number.isInteger(r) || r < 0 || r > 999) return false;
+  const w = String(weight == null ? '' : weight).trim();
+  if (w && !BAND_WEIGHTS.includes(w)){
+    const n = Number(w);
+    if (!Number.isFinite(n) || n < 0 || n > 2000) return false;
+  }
+  pinIfNeeded(ds);
+  if (w && w !== String(getWeight(ds, i, ex.exercise) || '')) setWeight(ds, i, ex.exercise, w);
+  const sess = getSession(ds, i);
+  // Pin today's displayed load on first entry; never infer an old day's load (as onRepChange).
+  if (ds === todayStr() && (sess.weight === undefined || sess.weight === '')) sess.weight = getWeight(ds, i, ex.exercise);
+  sess.reps[s] = r;
+  if (firstOpenSet(ds, i, ex) === -1) sess.done = true;
+  const res = syncProgression(ds, i);
+  saveState();
+  return res || null;
+}
+
+function logDone(){
+  const ds = viewState.dayAnchor;
+  const plan = getPlan(ds) || [];
+  const i = loggerIndex(ds), ex = plan[i];
+  if (!ex) return;
+  const d = loggerDraft(ds, i);
+  const sess = peekSession(ds, i);
+  const editing = setHasReps(sess, d.s);
+  const res = logSet(ds, i, d.s, d.weight, d.reps);
+  if (res === false){ toast('Check the numbers: reps 0–999, weight 0–2000'); return; }
+  logDraft = null;
+  const next = firstOpenSet(ds, i, ex);
+  if (next === -1 && !editing){
+    // Exercise finished: on to the next unfinished one, if any.
+    const k = plan.findIndex((e, j) => j > i && !exerciseFinished(ds, j, e));
+    const any = k !== -1 ? k : plan.findIndex((e, j) => !exerciseFinished(ds, j, e));
+    if (any !== -1) logPos = { ds, i: any };
+  }
+  const workoutOver = plan.every((e, j) => exerciseFinished(ds, j, e));
+  if (!editing && !workoutOver) restStart(restSecondsFor(i));
+  else if (workoutOver) restTimer = null;
+  render();
+  if (res && res.dir === 'up') toast('💪 ' + res.exercise + ' → ' + res.to + ' next time');
+  else if (res && res.dir === 'down') toast('↩ ' + res.exercise + ' back to ' + res.to);
+  else if (workoutOver && !editing) toast('Workout done 💪');
+}
+
+function logStep(field, dir){
+  const ds = viewState.dayAnchor, i = loggerIndex(ds);
+  const ex = (getPlan(ds) || [])[i];
+  if (!ex) return;
+  const d = logDraft = Object.assign({}, loggerDraft(ds, i), { review: false });
+  if (field === 'reps'){
+    const step = isTimedExercise(ex, dayProgression(ds, ex)) ? 5 : 1;
+    d.reps = Math.min(999, Math.max(0, (Number(d.reps) || 0) + dir * step));
+  } else {
+    const step = weightStep(ex);
+    const cur = parseFloat(d.weight);
+    const n = isNaN(cur) ? (dir > 0 ? step : 0) : cur + dir * step;
+    d.weight = n <= 0 ? (isNaN(cur) ? '' : '0') : String(Math.round(Math.min(2000, n) * 100) / 100);
+  }
+  render();
+}
+function logType(field, value){
+  const ds = viewState.dayAnchor, i = loggerIndex(ds);
+  const d = logDraft = Object.assign({}, loggerDraft(ds, i), { review: false });
+  const v = String(value).trim();
+  if (field === 'reps'){
+    const n = parseInt(v, 10);
+    if (Number.isFinite(n) && n >= 0 && n <= 999) d.reps = n;
+  } else if (v === '' || BAND_WEIGHTS.includes(v) || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 2000)) d.weight = v;
+  render();
+}
+function logPickSet(ds, i, s){
+  const ex = (getPlan(ds) || [])[i];
+  if (!ex || s < 0 || s >= ex.sets) return;
+  logPos = { ds, i };
+  const base = loggerDraft(ds, i);
+  const sess = peekSession(ds, i);
+  logDraft = Object.assign({}, base, { s, review: false, reps: setHasReps(sess, s) ? Number(sess.reps[s]) : base.reps });
+  render();
+}
+function logGo(ds, i){
+  if (!(getPlan(ds) || [])[i]) return;
+  logPos = { ds, i }; logDraft = null;
+  render();
+  const el = document.getElementById('logger');
+  if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function logMove(dir){
+  const ds = viewState.dayAnchor, plan = getPlan(ds) || [];
+  const i = loggerIndex(ds) + dir;
+  if (i >= 0 && i < plan.length) logGo(ds, i);
+  else { logPos = { ds, i: loggerIndex(ds) }; screenBack(); }
+}
+
+// Rest timer: a deadline, so it stays right if the phone sleeps. One shared
+// ticker updates the number in place without redrawing the screen.
+let restTick = null;
+function restStart(sec){
+  restTimer = { endsAt: Date.now() + sec * 1000, total: sec };
+  if (!restTick) restTick = setInterval(restUpdate, 1000);
+}
+function restAdd(sec){ if (restTimer){ restTimer.endsAt += sec * 1000; restUpdate(); } }
+function restSkip(){ restTimer = null; if (restTick){ clearInterval(restTick); restTick = null; } render(); }
+function restUpdate(){
+  if (!restTimer){ if (restTick){ clearInterval(restTick); restTick = null; } return; }
+  const left = Math.max(0, Math.ceil((restTimer.endsAt - Date.now()) / 1000));
+  const el = document.getElementById('rest-left');
+  if (el) el.textContent = fmtRest(left);
+  if (left <= 0){
+    restTimer = null;
+    clearInterval(restTick); restTick = null;
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+    toast('Rest done — next set');
+    if (viewState.section === 'workout' && viewState.mode === 'day') render();
+  }
 }
 
 // Optional per-workout check-ins. Separate from exercise completion and UI state.
@@ -1977,7 +2273,9 @@ function renderWorkoutCheckIn(ds, phase){
   return h + '<div class="sub">Changes save automatically with this workout.</div></div></details>';
 }
 
-function renderDay(ds, isToday){
+// withLogger (v60, the workout screen): the one-exercise logger goes on top
+// and the spreadsheet, the day's rules and its edit button fold away below it.
+function renderDay(ds, isToday, withLogger){
   const type = getDayType(ds);
   const dn = S().dayNotes[ds] || '';
 
@@ -1994,16 +2292,21 @@ function renderDay(ds, isToday){
   const plan = getPlan(ds) || [];
   const logged = hasLog(ds);
   let html = '<div class="day-block" id="day-' + ds + '">';
-  html += '<div class="day-label' + (isToday ? ' is-today' : '') + '">';
-  html += '<span style="color:' + typeColor(type) + '">' + DAY_NAMES[dowOf(ds)] + ' — ' + typeLabel(type) + '</span>';
-  html += '<span class="day-meta">' + fmtShort(ds) + ' · ' + plan.length + ' ex';
-  html += ' <button class="mini-btn" onclick="openDayModal(\'' + ds + '\')">edit</button></span>';
-  html += '</div>';
+  let top = '<div class="day-label' + (isToday ? ' is-today' : '') + '">';
+  top += '<span style="color:' + typeColor(type) + '">' + DAY_NAMES[dowOf(ds)] + ' — ' + typeLabel(type) + '</span>';
+  top += '<span class="day-meta">' + fmtShort(ds) + ' · ' + plan.length + ' ex';
+  top += ' <button class="mini-btn" onclick="openDayModal(\'' + ds + '\')">edit</button></span>';
+  top += '</div>';
 
-  if (isGymDay(ds)) html += '<div class="rule">Working sets only; warm up first. Leave 2–3 reps in reserve.<br>'
+  if (isGymDay(ds)) top += '<div class="rule">Working sets only; warm up first. Leave 2–3 reps in reserve.<br>'
     + 'Rest 2–3 min on main lifts, 60–90 sec on accessories. Tap an exercise for trends; Exercise settings has guidance and swaps.<br>'
     + 'Review saved weights before starting. Blank weights need your own starting load.</div>';
-  html += renderWorkoutCheckIn(ds, 'start');
+  if (withLogger){
+    html += renderWorkoutCheckIn(ds, 'start') + renderLogger(ds)
+      + '<details class="table-fold"><summary>Table view · all sets, notes per exercise, edit day</summary>' + top;
+  } else {
+    html += top + renderWorkoutCheckIn(ds, 'start');
+  }
   const maxSets = Math.max.apply(null, plan.map(e => e.sets).concat([2]));
   const widths = maxSets <= 3 ? '--exercise-width:44%;--weight-width:14%;--set-width:' + (28/maxSets) + '%;--check-width:6%;--notes-width:8%' : '';
   html += '<div class="sheet" style="' + widths + '"><div class="sheet-header">';
@@ -2013,6 +2316,7 @@ function renderDay(ds, isToday){
 
   plan.forEach((ex, i) => { html += renderExRow(ds, ex, i); });
   html += '</div>';
+  if (withLogger) html += '</details>';
 
   html += renderWorkoutCheckIn(ds, 'end');
 
@@ -2038,7 +2342,7 @@ function renderExRow(ds, ex, i){
   const prev = getPreviousStats(ex.exercise, ds, i);
   const enote = (S().exNotes[ds] && S().exNotes[ds][i]) || '';
   const earned = !!(sess && sess.progressed);
-  const q = s => String(s).replace(/'/g, "\\'");
+  const q = s => esc(String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));   // JS string inside an HTML attribute
 
   let html = '<div class="ex-row' + (done ? ' completed' : '') + (earned ? ' earned' : '') + '">';
 
@@ -2189,7 +2493,7 @@ function openExerciseModal(ds, i){
   const prog = dayProgression(ds,ex);
   const swaps = getExByGroup()[ex.muscle] || Object.keys(getProgression());
   const prev = getPreviousStats(ex.exercise, ds, i);
-  const q = s => String(s).replace(/'/g, "\\'");
+  const q = s => esc(String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));   // JS string inside an HTML attribute
 
   let h = '<h2>' + esc(ex.exercise) + '</h2>';
   h += '<div class="sub">' + ex.muscle + ' · ' + (prog ? prog.range : '') + ' · ' + ex.sets + ' sets · ' + fmtShort(ds) + '</div>';

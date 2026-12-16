@@ -19,6 +19,14 @@ The app opens here. It shows today's workout (or, on a rest day, the next one), 
 ### Calendar tab
 **Week** lists this week and next; **Month** shows the month grid (the arrows move between months; **Today** returns to this month). **Gym / Travel** sits beside it. Tap a workout to open it; the ← at the top goes back to where you came from.
 
+### Logging a workout
+Tap **Start workout** on Today (or a workout in the Calendar). You get one exercise at a time:
+- The weight and reps start where you left off last time. Use the big **−** / **+** buttons (or tap a number to type it).
+- Tap **Done · rest** after each set. It saves the set and starts a rest timer (2½ min after the first two lifts, 1¼ min after the rest; **+30** adds time, **Skip** ends it).
+- After the last set it moves to the next exercise. Tap any exercise in the list to jump to it, or tap a set's bar to fix it.
+- **How to · video · settings** has the coaching cue, a form video, trends and swaps. **Table view** at the bottom is the old spreadsheet, if you'd rather edit there.
+- When every set hits the top of the range, a button asks if you want to raise the weight next time — it never goes up on its own.
+
 The calendar shows what's next (weekday Upper A / Lower A / Upper B / Lower B in gym mode; Travel has its own schedule). Tap a day to open it, log reps and weights, and the app suggests weight increases once you hit every target — you confirm them.
 
 Tap an exercise name → **Exercise settings** → **Swap exercise** to choose a variation, or use **Add Exercise**. Under **Back** you'll find narrow/wide/neutral pull-ups, bent-over/chest-supported dumbbell rows, and the dumbbell pullover (upper-body squat). The reverse crossover dumbbell lunge is under **Quads**. Each variation has its own working weight and previous-session history. New dumbbell weights start blank. Existing workouts retain their original exercise names.

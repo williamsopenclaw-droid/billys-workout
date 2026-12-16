@@ -6,6 +6,22 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-15 — v60: Log one exercise at a time
+
+Revamp gate 3 of 4. A workout day now opens on a logger instead of the spreadsheet:
+
+- **One exercise at a time:** "Upper A · 1 of 5", the name, "Set 1 of 2 · target 6-10", set dots (tap one to fix that set), and "Last time, Sep 23: 155 × 9, 8".
+- **Big −/+ steppers** for weight (the exercise's own step: 5 lb barbell, 2.5 lb dumbbells) and reps (5 s for timed exercises like Plank). The numbers can also be typed. They start from what's logged, else the set before, else last session's same set, else the bottom of the range. Bodyweight and band exercises show a label, not a weight stepper.
+- **Done · rest** logs the set through `logSet()` (pins the day and today's load, validates reps 0–999 and weight 0–2000/BW/bands, runs `syncProgression`, saves). The last set ticks the exercise done and moves to the next unfinished one. Editing an earlier set says "Save set N" and doesn't start a rest.
+- **Rest timer:** 2:30 after the first two exercises of the day (main lifts), 1:15 after accessories, with +30 and Skip. Deadline-based, so it stays right if the phone sleeps; buzzes (where the phone allows) and says "Rest done".
+- **Gym approval kept:** when every set hits the top, a button offers "raise the weight next time?" (opens Exercise settings); nothing rises on its own.
+- **Folded away:** "How to · video · settings" (cue, form video, Trends, Exercise settings) and "Table view" (the old spreadsheet, day rules, edit day). Check-ins, notes and Add Exercise are unchanged.
+- **Fix (pre-existing):** an exercise name with a double quote or backslash could break the table's weight handler and the swap list's onclick. Names there are now escaped for JS and then HTML.
+
+Nothing new is stored: the logger writes the same `sessionLog` fields as the table; which exercise is on screen, the stepper numbers and the timer are session-only.
+
+Validation: syntax and 1,204 assertions passed; 26 deliberate mutations caught from a passing tracked-file copy (two survivors on the first run led to new tests for day pinning without a weight change and progression roll-back). Browser check at 320 and 375px on localhost (no sync code): real taps through +reps, Done, rest countdown, next exercise; data survived a reload; table view matches; no overflow; no console errors. Header crowding beside the timer was fixed there.
+
 ## 2026-12-15 — v59: New look ("Night shift"), Today home screen, bottom tabs
 
 Revamp gate 2 of 4 (William picked design B from the mockups). Look only; the workout logging table, food, sync and data are unchanged.
