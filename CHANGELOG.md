@@ -6,6 +6,15 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-15 — v63: History chart in the workout logger
+
+William's request: see past results for the exercise you're on, weight and best set on one chart, on the same screen, below "How to · video · settings" and above the exercise list.
+
+- `loggerHistoryChart(name, ds, i)` draws the last 10 sessions up to the day shown: **weight** as a solid lime line (left scale) and **best set** as a dashed sky line with square points (right scale, reps or seconds). Each line has its own scale, labelled with your real lowest and highest. The key shows the latest of each; tapping a point shows its date and value; **All sessions** opens Trends.
+- Same numbers as Trends (`workoutTrendData`): a text weight (BW, a band, mixed loads) is a gap, never a point; sessions measured in reps and in seconds never share a line. Today's logged sets join as you go. Read-only: drawing it saves nothing.
+
+Validation: syntax and 1,351 assertions passed; 16 deliberate mutations all caught (one survivor on the first run led to a reps-vs-seconds test). Browser check on localhost with sample history (no sync code): chart sits in the requested spot, today's set joined the line, no overflow at 320 or 375px, no console errors.
+
 ## 2026-12-15 — v62: Every exercise on Today, and one-tap check-ins
 
 William's requests.

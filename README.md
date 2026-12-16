@@ -30,6 +30,9 @@ The Calendar's **Plan settings** button goes to the same place.
 ### Quick check-ins
 **Start workout** first asks **How do you feel?** (Strong / Normal / Weak). Logging your last set asks **How did this workout go?** (Great / Average / Poor). Tap one, or **Skip**. You can change either answer, or add a note, under **Before workout** / **After workout** on the workout screen (tap the same answer again to clear it).
 
+### Your history while you lift
+Under **How to · video · settings** on the workout screen, **Your history** charts the exercise you're on over your last 10 sessions. The solid green line is the **weight** (scale on the left); the dashed blue line is your **best set** in reps or seconds (scale on the right). Tap a point for its date and number, or **All sessions** for the full list.
+
 ### Logging a workout
 Tap **Start workout** on Today (or a workout in the Calendar). You get one exercise at a time:
 - The weight and reps start where you left off last time. Use the big **−** / **+** buttons (or tap a number to type it).

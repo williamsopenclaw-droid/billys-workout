@@ -1761,6 +1761,46 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   ok(!fp.el('modal-overlay').classList.contains('show'));
   // The day screen's check-in shows the answer and its buttons.
   const fd=fe.run("renderWorkoutCheckIn('2026-10-05','end')"); ok(fd.includes('After workout · Average')); ok(/class="on" aria-pressed="true"[^>]*>Average</.test(fd)); eq((fd.match(/aria-pressed="true"/g)||[]).length,1);
+  // --- v63: the logger shows this exercise's history: weight and best set on one chart ---
+  const hc=app('2026-10-08');
+  hc.run(`S().dayTypes={'2026-09-24':'Upper B','2026-09-28':'Upper B','2026-10-01':'Upper B','2026-10-05':'Upper B'};
+  for (const d of Object.keys(S().dayTypes)) S().dayPlans[d]=[{muscle:'Shoulders',exercise:'Dumbbell Overhead Press',sets:3,range:'6-10',top:10},{muscle:'Core',exercise:'Plank',sets:2,range:'20-45 sec',top:45}];
+  S().sessionLog={
+   '2026-09-24':{0:{weight:'40',reps:[8,7,6]},1:{weight:'BW',reps:[30,30]}},
+   '2026-09-28':{0:{weight:'40',reps:[10,9,8]}},
+   '2026-10-01':{0:{weight:'45',reps:[7,6,'']},1:{weight:'BW',reps:[40]}},
+   '2026-10-05':{0:{weight:'<b>x</b>',reps:[9]}}
+  }; saveState(); invalidateProjection();`);
+  const hcBefore=hc.memory.get('caprica_workout_v2');
+  let hh=hc.run("loggerHistoryChart('Dumbbell Overhead Press','2026-10-01',0)");
+  eq((hh.match(/<circle /g)||[]).length,3); eq((hh.match(/<rect /g)||[]).length,3);       // only sessions up to that day
+  ok(hh.includes('Weight <b>45 lb</b>')); ok(hh.includes('Best set <b>7 reps</b>'));
+  ok(hh.includes('<title>Sep 24: 40 lb</title>')); ok(hh.includes('<title>Sep 28: 10 reps</title>'));
+  ok(hh.includes('stroke-dasharray')); ok(hh.includes('Last 3 sessions'));
+  ok(/fill="#c6f432" font-size="11">45<\/text>/.test(hh)); ok(/fill="#c6f432" font-size="11">40<\/text>/.test(hh));   // real high and low
+  ok(/fill="#7fd3ff" font-size="11">10<\/text>/.test(hh)); ok(/fill="#7fd3ff" font-size="11">7<\/text>/.test(hh));
+  ok(hh.includes('onclick="openExerciseTrends(\'2026-10-01\',0)"'));
+  hh=hc.run("loggerHistoryChart('Dumbbell Overhead Press','2026-10-08',0)");
+  eq((hh.match(/<rect /g)||[]).length,4); eq((hh.match(/<circle /g)||[]).length,3);         // a text weight is a gap, never a point
+  ok(!hh.includes('<b>x</b>')); ok(hh.includes('k-w"><i></i>Weight</span>'));               // never shown raw; no number to show
+  // Bodyweight / timed: no weight line, seconds on the right.
+  hh=hc.run("loggerHistoryChart('Plank','2026-10-08',1)");
+  eq((hh.match(/<circle /g)||[]).length,0); ok(hh.includes('Best set <b>40 sec</b>')); ok(hh.includes('k-w">BW<'));
+  // A session measured in reps never joins a seconds line (or the other way round).
+  hc.run("S().dayPlans['2026-09-28'].push({muscle:'Core',exercise:'Plank',sets:1,range:'8-12',top:12});S().sessionLog['2026-09-28'][2]={weight:'BW',reps:[12]}");
+  hh=hc.run("loggerHistoryChart('Plank','2026-10-08',1)"); eq((hh.match(/<rect /g)||[]).length,2); ok(!hh.includes(': 12 sec'));
+  hc.run("S().dayPlans['2026-09-28'].pop();delete S().sessionLog['2026-09-28'][2]");
+  // No history yet, and a single session.
+  ok(hc.run("loggerHistoryChart('Face Pull','2026-10-08',0)").includes('Your chart starts once you log this exercise.'));
+  hh=hc.run("loggerHistoryChart('Dumbbell Overhead Press','2026-09-24',0)"); ok(hh.includes('text-anchor="middle"')); ok(!/<text[^>]* x="[^"]*"[^>]* x="/.test(hh));   // one x per label
+  // In the logger: under "How to", above the exercise list; drawing it saves nothing.
+  eq(hc.memory.get('caprica_workout_v2'),hcBefore);                                         // charts save nothing
+  hc.run("setDayType('2026-10-08','Upper B');S().dayPlans['2026-10-08']=S().dayPlans['2026-10-05'];goToDay('2026-10-08')");
+  const lgh=hc.el('workout-container').innerHTML;
+  ok(lgh.indexOf('class="lg-how"') < lgh.indexOf('class="lg-hist"')); ok(lgh.indexOf('class="lg-hist"') < lgh.indexOf('class="lg-next-head"'));
+  ok(lgh.includes('Last 4 sessions'));
+  hc.run("logSet('2026-10-08',0,0,'50',8);render()");                                       // today's set joins the chart
+  ok(hc.el('workout-container').innerHTML.includes('Weight <b>50 lb</b>')); ok(hc.el('workout-container').innerHTML.includes('>Today</text>'));
   // Timed exercises count seconds in fives.
   const pk=app('2026-09-23'); pk.run("setDayType('2026-09-24','Lower A');S().dayPlans['2026-09-24']=[{muscle:'Core',exercise:'Plank',sets:2,range:'20-45 sec',top:45}];goToDay('2026-09-24')");
   ok(pk.el('workout-container').innerHTML.includes('<span>SEC</span>')); pk.run("logStep('reps',1)");
@@ -1777,5 +1817,5 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
 
 
   finished=true;
-  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list the v60 logger, v61 plan settings and v62 check-ins.');
+  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list the v60 logger, v61 plan settings, v62 check-ins and v63 history chart.');
 })().catch(e=>{console.error(e);process.exit(1);});

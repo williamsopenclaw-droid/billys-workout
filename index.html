@@ -583,6 +583,15 @@ body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sa
 .lg-how div{margin-top:6px;line-height:1.45}
 .lg-links{display:flex;flex-wrap:wrap;gap:8px}
 .lg-links a,.lg-links button{border:none;background:var(--card);color:var(--text);border-radius:10px;padding:9px 12px;font:600 13px Barlow,system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.lg-hist{background:var(--surface);border-radius:22px;padding:14px 16px;margin:12px 0}
+.lg-hist-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase}
+.lg-hist-head button{background:none;border:none;color:var(--accent);font:600 13px Barlow,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer;padding:8px 0 8px 8px}
+.lg-hist-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 2px;font-size:13px;color:var(--muted)}
+.lg-hist-key b{color:var(--text);font-weight:700}
+.lg-hist-key i{display:inline-block;width:16px;height:0;margin-right:6px;vertical-align:middle;border-top:3px solid #c6f432}
+.lg-hist-key .k-b i{border-top:3px dashed #7fd3ff}
+.lg-hist-cap{font-size:12px;color:var(--muted)}
+.lg-hist-svg{display:block;width:100%;height:auto;margin:6px 0 2px}
 .lg-next-head{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;margin:16px 0 8px}
 .lg-next{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .lg-next button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:12px 14px;border:none;border-radius:14px;background:var(--surface);color:var(--text);text-align:left;font-family:inherit;cursor:pointer}
@@ -1135,7 +1144,7 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v62';
+const APP_VERSION = 'v63';
 // v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
 const SECTIONS = ['today', 'workout', 'food', 'admin'];
 // calView: the Calendar tab's week list or month grid (per device, like the tab).
@@ -2227,6 +2236,7 @@ function renderLogger(ds){
     + '<div class="lg-links"><a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.exercise.replace(/'/g, '') + ' form tutorial') + '" target="_blank" rel="noopener">▶ Form video</a>'
     + '<button onclick="openExerciseTrends(\'' + ds + '\',' + i + ')">Trends</button><button onclick="openExerciseModal(\'' + ds + '\',' + i + ')">Exercise settings</button></div></details>';
   h += '</div>';
+  h += loggerHistoryChart(ex.exercise, ds, i);
 
   // Up next: every exercise, tap to jump. Done ones get a tick.
   h += '<div class="lg-next-head">' + (plan.every((e, k) => exerciseFinished(ds, k, e)) ? 'All exercises done' : 'Exercises') + '</div><div class="lg-next">';
@@ -2239,6 +2249,59 @@ function renderLogger(ds){
   });
   h += '</div>';
   return h;
+}
+// v63: this exercise's recent sessions on one chart: recorded weight (solid
+// lime, left scale) and best set (dashed sky, right scale). Read-only; the
+// numbers come from workoutTrendData, so they match the Trends sheet.
+function loggerHistoryChart(name, ds, i){
+  const rows = (workoutTrendData()[name] || []).filter(r => r.date <= ds).slice(-10);
+  let h = '<div class="lg-hist"><div class="lg-hist-head"><span>Your history</span>'
+    + '<button onclick="openExerciseTrends(\'' + ds + '\',' + i + ')">All sessions</button></div>';
+  if (!rows.length) return h + '<div class="sub">Your chart starts once you log this exercise.</div></div>';
+  const unit = rows[rows.length - 1].unit === 'sec' ? 'sec' : 'reps';
+  const loads = rows.map(r => r.load);
+  const bests = rows.map(r => r.unit === unit ? r.best : null);
+  const kl = loads.filter(v => v !== null), kb = bests.filter(v => v !== null);
+  const last = rows[rows.length - 1];
+  h += '<div class="lg-hist-key">'
+    + (kl.length ? '<span class="k-w"><i></i>Weight' + (last.load !== null ? ' <b>' + esc(last.load) + ' lb</b>' : '') + '</span>'
+                 : '<span class="k-w">' + esc(last.label === 'Not recorded' ? 'No weight recorded' : last.label) + '</span>')
+    + '<span class="k-b"><i></i>Best set' + (bests[bests.length - 1] !== null ? ' <b>' + esc(bests[bests.length - 1]) + ' ' + unit + '</b>' : '') + '</span></div>';
+  // Each line gets its own scale, padded so a flat line sits mid-chart.
+  const scale = vals => {
+    if (!vals.length) return null;
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const pad = Math.max((max - min) * 0.15, max * 0.05, 1);
+    const lo = Math.max(0, min - pad), hi = max + pad;
+    return { min, max, y: v => 12 + (1 - (v - lo) / (hi - lo)) * 116 };
+  };
+  const sw = scale(kl), sb = scale(kb);
+  const W = 340, x0 = 40, x1 = 300;
+  const x = k => rows.length === 1 ? (x0 + x1) / 2 : x0 + k * (x1 - x0) / (rows.length - 1);
+  const fmt = v => String(Math.round(v * 10) / 10);
+  let g = '<svg class="lg-hist-svg" viewBox="0 0 ' + W + ' 156" role="img" aria-label="' + esc(name) + ': weight and best set over the last ' + rows.length + ' sessions">';
+  for (const t of [12, 70, 128]) g += '<line x1="' + x0 + '" y1="' + t + '" x2="' + x1 + '" y2="' + t + '" stroke="#2a2f36"/>';
+  const ticks = sc => sc.min === sc.max ? [sc.max] : [sc.max, sc.min];
+  if (sw) for (const v of ticks(sw)) g += '<text x="' + (x0 - 6) + '" y="' + (sw.y(v) + 4) + '" text-anchor="end" fill="#c6f432" font-size="11">' + fmt(v) + '</text>';
+  if (sb) for (const v of ticks(sb)) g += '<text x="' + (x1 + 6) + '" y="' + (sb.y(v) + 4) + '" fill="#7fd3ff" font-size="11">' + fmt(v) + '</text>';
+  const line = (vals, sc, color, dash, mark) => {
+    if (!sc) return '';
+    let o = '';
+    vals.forEach((v, k) => {
+      if (v === null) return;
+      if (k && vals[k - 1] !== null) o += '<line x1="' + x(k - 1) + '" y1="' + sc.y(vals[k - 1]) + '" x2="' + x(k) + '" y2="' + sc.y(v) + '" stroke="' + color + '" stroke-width="2.5"' + (dash ? ' stroke-dasharray="5 4"' : '') + '/>';
+      o += mark(x(k), sc.y(v), '<title>' + esc(fmtShort(rows[k].date)) + ': ' + esc(v) + (sc === sw ? ' lb' : ' ' + unit) + '</title>');
+    });
+    return o;
+  };
+  g += line(loads, sw, '#c6f432', false, (cx, cy, t) => '<circle cx="' + cx + '" cy="' + cy + '" r="4.5" fill="#c6f432">' + t + '</circle>');
+  g += line(bests, sb, '#7fd3ff', true, (cx, cy, t) => '<rect x="' + (cx - 4) + '" y="' + (cy - 4) + '" width="8" height="8" fill="#7fd3ff">' + t + '</rect>');
+  const day = d => d === todayStr() ? 'Today' : fmtShort(d);
+  if (rows.length === 1) g += '<text x="' + x(0) + '" y="150" text-anchor="middle" fill="#9aa3ad" font-size="11">' + esc(day(rows[0].date)) + '</text>';
+  else g += '<text x="' + x0 + '" y="150" fill="#9aa3ad" font-size="11">' + esc(day(rows[0].date)) + '</text>'
+    + '<text x="' + x1 + '" y="150" text-anchor="end" fill="#9aa3ad" font-size="11">' + esc(day(last.date)) + '</text>';
+  g += '</svg>';
+  return h + g + '<div class="lg-hist-cap">Last ' + rows.length + ' session' + (rows.length === 1 ? '' : 's') + ' · weight scale left, best set right</div></div>';
 }
 function fmtRest(sec){ return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
 
