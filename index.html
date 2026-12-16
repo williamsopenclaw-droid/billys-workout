@@ -584,6 +584,22 @@ body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sa
 .table-fold{margin:8px 0 12px;background:var(--surface);border-radius:16px;padding:4px 12px}
 .table-fold summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--muted)}
 .table-fold[open]{padding-bottom:12px}
+/* Workout plan settings (v61) */
+.plan-hint{font-size:12px;color:var(--muted);margin:6px 0}
+.plan-days,.plan-cable,.swap-scope{display:flex;gap:6px;margin:6px 0 12px;flex-wrap:wrap}
+.plan-days button{flex:1;min-width:38px;min-height:44px;border:none;border-radius:12px;background:var(--card);color:var(--muted);font:600 13px Barlow,system-ui,sans-serif;cursor:pointer}
+.plan-cable button,.swap-scope button{flex:1;min-height:44px;border:none;border-radius:12px;background:var(--card);color:var(--muted);font:600 14px Barlow,system-ui,sans-serif;cursor:pointer;padding:6px 8px}
+.plan-days button.on,.plan-cable button.on,.swap-scope button.on{background:var(--accent);color:var(--accent-ink)}
+.plan-cable button.on.warn{background:var(--amber)}
+.plan-type{font-family:var(--display);font-size:20px;font-weight:800;text-transform:uppercase;margin:14px 0 6px}
+.plan-slot{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;margin-bottom:6px;border:none;border-radius:12px;background:var(--card);color:var(--text);text-align:left;font-family:inherit;cursor:pointer}
+.plan-n{font-family:var(--display);font-size:18px;font-weight:700;color:var(--muted);width:16px}
+.plan-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.plan-main b{font-size:15px;font-weight:600}
+.plan-main small{font-size:12px;color:var(--muted)}
+.plan-main i{color:var(--accent);font-style:normal}
+.plan-edit{font-size:13px;font-weight:600;color:var(--accent)}
+.swap-group{width:100%;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:8px 0 2px}
 /* Workout day header (v59) */
 .day-back{align-items:center;gap:12px;padding:16px 0 14px}
 .day-back button{width:44px;height:44px;padding:0;border:none;border-radius:14px;background:var(--surface);color:var(--text);font-size:20px;display:flex;align-items:center;justify-content:center}
@@ -795,36 +811,143 @@ GYM_ROTATION.forEach(t => {
 const gymExercise = (exercise, sets, range, top, increment, cue) => ({
   muscle:PROGRESSION[exercise].group, exercise, sets, range, top, increment, cue,
 });
+// v61 programme (revamp gate 4, approved by William 2026-12-15): fat loss while
+// keeping strength. Heavy lifts stay heavy (3 × 6–10); accessories moderate.
+// Changing these only affects days not yet pinned: pinIfNeeded() snapshots a
+// gym day's list the moment it's logged or edited, so history never shifts.
 const GYM_TEMPLATES = {
   'Upper A': [
     gymExercise('Barbell Bench Press',3,'6-10',10,5,'Use rack safeties. Leave 2–3 reps in reserve.'),
     gymExercise('Pull-ups (Wide/Neutral)',3,'5-10',10,0,'Bodyweight. Stop 2 reps before failure; fewer reps on later sets are fine.'),
+    gymExercise('Seated Cable Row',3,'8-12',12,5,'Sit tall and pull to your lower ribs. Pause briefly; don’t lean back to move the weight.'),
+    gymExercise('Seated Dumbbell Press',2,'8-12',12,2.5,'Back supported on the bench. Weight is per dumbbell.'),
+    gymExercise('Face Pull',2,'12-15',15,5,'Rope at face height. Pull toward your eyes with elbows high; light and controlled.'),
+    gymExercise('Tricep Pushdown (rope)',2,'10-15',15,5,'Elbows pinned to your sides. Spread the rope at the bottom.'),
+  ],
+  'Lower A': [
+    gymExercise('Barbell Back Squat',3,'6-10',10,5,'Use rack safeties and a comfortable depth.'),
+    gymExercise('Romanian Deadlift',3,'8-12',12,5,'Hinge at the hips. Keep the bar close and control the lowering.'),
+    gymExercise('Bulgarian Split Squat',2,'8-12 / leg',12,2.5,'Rear foot on the bench. Log reps per leg and weight per dumbbell.'),
+    gymExercise('Dumbbell Calf Raise',3,'12-20',20,2.5,'Use support for balance. Weight is per dumbbell.'),
+    gymExercise('Cable Crunch',2,'10-15',15,5,'Kneel facing the cable, rope by your head. Curl your ribs toward your hips; don’t pull with your arms.'),
+  ],
+  'Upper B': [
+    gymExercise('Dumbbell Overhead Press',3,'6-10',10,2.5,'Weight is per dumbbell. Avoid leaning back.'),
+    gymExercise('Lat Pulldown',3,'8-12',12,5,'Pull the bar to your upper chest with elbows down. Control it back up.'),
+    gymExercise('Dumbbell Bench Press',3,'8-12',12,2.5,'Weight is per dumbbell. Dips are an optional comfortable swap.'),
     gymExercise('Dumbbell Row',2,'8-12 / arm',12,2.5,'Support your free hand. Log reps per arm and weight per dumbbell.'),
     gymExercise('DB Lateral Raise',2,'12-20',20,2.5,'Controlled reps, no swinging. Weight is per dumbbell.'),
     gymExercise('Dumbbell Curl',2,'10-15',15,2.5,'Weight is per dumbbell. Keep your upper arms still.'),
   ],
-  'Lower A': [
-    gymExercise('Barbell Back Squat',3,'6-10',10,5,'Use rack safeties and a comfortable depth.'),
-    gymExercise('Romanian Deadlift',2,'8-12',12,5,'Hinge at the hips. Keep the bar close and control the lowering.'),
-    gymExercise('Dumbbell Reverse Lunge',2,'8-12 / leg',12,2.5,'Log reps per leg and weight per dumbbell. Start with bodyweight if needed.'),
-    gymExercise('Dumbbell Calf Raise',2,'12-20',20,2.5,'Use support for balance. Weight is per dumbbell.'),
-    gymExercise('Plank',2,'20-45 sec',45,0,'Enter seconds in each set. Stop before your position breaks down.'),
-  ],
-  'Upper B': [
-    gymExercise('Dumbbell Overhead Press',2,'6-10',10,2.5,'Weight is per dumbbell. Avoid leaning back.'),
-    gymExercise('Chin-ups',3,'5-10',10,0,'Bodyweight with a comfortable underhand grip. Leave 2 reps in reserve.'),
-    gymExercise('Dumbbell Bench Press',3,'8-12',12,2.5,'Weight is per dumbbell. Dips are an optional comfortable swap.'),
-    gymExercise('Dumbbell Row',2,'8-12 / arm',12,2.5,'Support your free hand. Log reps per arm and weight per dumbbell.'),
-    gymExercise('Overhead Dumbbell Triceps Extension',2,'10-15',15,2.5,'Hold one dumbbell with both hands; log its weight.'),
-  ],
   'Lower B': [
-    gymExercise('Goblet Squat',3,'10-15',15,2.5,'Hold one dumbbell at your chest; log its weight.'),
-    gymExercise('Barbell Glute Bridge',3,'8-12',12,5,'Upper back on the floor. Pad the bar and avoid overextending your back.'),
+    gymExercise('Front Squat',3,'6-10',10,5,'Use rack safeties. Elbows high; stay upright.'),
+    gymExercise('Hip Thrust',3,'8-12',12,5,'Upper back on the bench. Pad the bar; drive through your heels and pause at the top.'),
     gymExercise('Sliding Hamstring Curl',2,'8-15',15,0,'Use towels on a smooth floor, or swap to Hamstring Walkout.'),
+    gymExercise('Dumbbell Reverse Lunge',2,'8-12 / leg',12,2.5,'Log reps per leg and weight per dumbbell. Start with bodyweight if needed.'),
     gymExercise('Dumbbell Calf Raise',2,'12-20',20,2.5,'Use support for balance. Weight is per dumbbell.'),
     gymExercise('Dead Bug',2,'8-12 / side',12,0,'Log reps per side. Move slowly and keep your lower back controlled.'),
   ],
 };
+// What each cable exercise becomes while the cable is out of action
+// (planSettings.cableOut). Keys are the exercises that need the cable.
+const CABLE_ALTS = {
+  'Seated Cable Row': gymExercise('Dumbbell Row (Chest Supported)',3,'8-12',12,2.5,'Chest supported on an incline bench. Log weight per dumbbell.'),
+  'Face Pull': gymExercise('Reverse Fly',2,'12-15',15,2.5,'Chest on an incline bench or bent over. Light dumbbells; squeeze your shoulder blades.'),
+  'Tricep Pushdown (rope)': gymExercise('Overhead Dumbbell Triceps Extension',2,'10-15',15,2.5,'Hold one dumbbell with both hands; log its weight.'),
+  'Cable Crunch': gymExercise('Hanging Leg Raises',2,'8-12',12,0,'Hang from the pull-up bar. Raise your knees or legs without swinging.'),
+  'Lat Pulldown': gymExercise('Chin-ups',3,'5-10',10,0,'Bodyweight with a comfortable underhand grip. Leave 2 reps in reserve.'),
+  'Cable Fly': gymExercise('Dumbbell Bench Press',2,'8-12',12,2.5,'Weight is per dumbbell.'),
+  'Cable Curl': gymExercise('Dumbbell Curl',2,'10-15',15,2.5,'Weight is per dumbbell. Keep your upper arms still.'),
+  'Cable Pull-through': gymExercise('Romanian Deadlift',2,'8-12',12,5,'Hinge at the hips. Keep the bar close and control the lowering.'),
+};
+const GYM_DEFAULT_DAYS = [1,2,4,5];   // Mon, Tue, Thu, Fri (William's pick, 2026-12-15)
+
+// ---- Plan settings (v61): store.gym.planSettings, synced like the rest ----
+// { trainingDays:[0–6], cableOut:bool, slots:{ 'Upper A': { '2': {exercise, sets} } } }
+// A slot choice replaces the plan's exercise and/or set count from now on.
+function planSettings(){ const p = store.gym && store.gym.planSettings; return p && typeof p === 'object' ? p : {}; }
+function trainingDays(){
+  const d = planSettings().trainingDays;
+  if (Array.isArray(d)){
+    const ok = d.filter(x => Number.isInteger(x) && x >= 0 && x <= 6);
+    if (ok.length) return Array.from(new Set(ok)).sort();
+  }
+  return GYM_DEFAULT_DAYS.slice();
+}
+function cableOut(){ return planSettings().cableOut === true; }
+function slotChoice(type, k){
+  const s = planSettings().slots;
+  const c = s && s[type] && s[type][k];
+  return c && typeof c === 'object' ? c : null;
+}
+function validSets(n){ return Number.isInteger(n) && n >= 1 && n <= 6; }
+function gymPlanFor(ds, type){
+  return GYM_TEMPLATES[type].map((base, k) => {
+    let ex = Object.assign({}, base);
+    const c = slotChoice(type, k);
+    if (c && typeof c.exercise === 'string' && c.exercise !== ex.exercise && PROGRESSION[c.exercise])
+      ex = { muscle: PROGRESSION[c.exercise].group, exercise: c.exercise, sets: ex.sets };   // the catalog's range applies
+    const chosenSets = c && validSets(c.sets);
+    if (chosenSets) ex.sets = c.sets;
+    if (cableOut() && CABLE_ALTS[ex.exercise]) ex = Object.assign({}, CABLE_ALTS[ex.exercise], { sets: ex.sets });
+    if (gymRamp(ds) && !chosenSets) ex.sets = 2;
+    return ex;
+  });
+}
+function planSettingsEdit(){
+  const g = store.gym;
+  if (!g.planSettings || typeof g.planSettings !== 'object') g.planSettings = {};
+  return g.planSettings;
+}
+function setTrainingDays(days){
+  if (!Array.isArray(days)) return false;
+  const ok = Array.from(new Set(days.filter(x => Number.isInteger(x) && x >= 0 && x <= 6))).sort();
+  if (!ok.length || ok.length !== new Set(days).size) return false;
+  planSettingsEdit().trainingDays = ok;
+  invalidateProjection();
+  saveState();
+  return true;
+}
+function toggleTrainingDay(dow){
+  const cur = trainingDays();
+  const next = cur.includes(dow) ? cur.filter(x => x !== dow) : cur.concat([dow]);
+  if (!next.length){ toast('Keep at least one training day'); return; }
+  if (setTrainingDays(next)) render();
+}
+function setCableOut(on){
+  planSettingsEdit().cableOut = !!on;
+  saveState(); render();
+  toast(on ? 'Cable exercises swapped out until it’s fixed' : 'Cable exercises are back');
+}
+// choice: { exercise?, sets? }. Matching the plan clears that part.
+function setSlotChoice(type, k, choice){
+  if (!GYM_TEMPLATES[type] || !Number.isInteger(k) || k < 0 || k >= GYM_TEMPLATES[type].length || !choice) return false;
+  if (choice.exercise !== undefined && !PROGRESSION[choice.exercise]) return false;
+  if (choice.sets !== undefined && !validSets(choice.sets)) return false;
+  const base = GYM_TEMPLATES[type][k];
+  const ps = planSettingsEdit();
+  const slots = ps.slots = (ps.slots && typeof ps.slots === 'object') ? ps.slots : {};
+  const forType = slots[type] = Object.assign({}, slots[type]);
+  const c = Object.assign({}, forType[k]);
+  if (choice.exercise !== undefined){ if (choice.exercise === base.exercise) delete c.exercise; else c.exercise = choice.exercise; }
+  if (choice.sets !== undefined){ if (choice.sets === base.sets) delete c.sets; else c.sets = choice.sets; }
+  if (Object.keys(c).length) forType[k] = c; else delete forType[k];
+  if (!Object.keys(forType).length) delete slots[type];
+  saveState();
+  return true;
+}
+function resetSlotChoice(type, k){
+  const s = planSettings().slots;
+  if (!s || !s[type] || !s[type][k]) return;
+  delete s[type][k];
+  if (!Object.keys(s[type]).length) delete s[type];
+  saveState();
+}
+function trainingDaysLabel(){
+  const d = trainingDays();
+  if (d.join() === '1,2,3,4,5') return 'Mon–Fri';
+  return d.map(x => DAY_SHORT[x]).join(' · ');
+}
 function isGymType(t){ return workoutMode === 'gym' && GYM_ROTATION.includes(t) && !customTypes()[t]; }
 function isGymDay(ds){ return isGymType(getDayType(ds)); }
 function gymRamp(ds){ return !S().fullVolumeFrom || ds < S().fullVolumeFrom; }
@@ -1003,7 +1126,7 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v60';
+const APP_VERSION = 'v61';
 // v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
 const SECTIONS = ['today', 'workout', 'food', 'admin'];
 // calView: the Calendar tab's week list or month grid (per device, like the tab).
@@ -1129,7 +1252,7 @@ function gymProjection(today){
     let type = dt[d];
     if (type !== undefined){
       if (isGymType(type)) idx = (GYM_ROTATION.indexOf(type)+1)%4;
-    } else if (dowOf(d) !== 0 && dowOf(d) !== 6){
+    } else if (trainingDays().includes(dowOf(d))){        // v61: William picks the days
       type = GYM_ROTATION[idx]; map[d]=type; idx=(idx+1)%4;
     }
     if (!firstDate && type && type !== 'Rest'){ firstDate=d; firstType=type; }
@@ -1186,7 +1309,7 @@ function templateFor(ds, type){
   // Custom workouts have a single exercise list — no A/B variant.
   const c = customTypes()[type];
   if (c) return c.map(e => Object.assign({},e));
-  if (isGymType(type)) return GYM_TEMPLATES[type].map(e => Object.assign({},e,{sets:gymRamp(ds) ? 2 : e.sets}));
+  if (isGymType(type)) return gymPlanFor(ds, type);   // v61: plan settings (swaps, sets, cable) applied
   const v = getVariant(ds);
   const t = TEMPLATES[workoutMode][v][type];
   return t ? t.map(e => ({ muscle:e.muscle, exercise:e.exercise, sets:e.sets })) : [];
@@ -1575,7 +1698,7 @@ function screenHeading(){
   if (s === 'workout' && viewState.mode === 'day') return null;
   if (s === 'food') return { kicker: kickerDate(foodDay()), title: 'Food' };
   if (s === 'admin') return { kicker: 'Sync, backups and exports', title: 'More' };
-  if (s === 'workout') return { kicker: workoutMode === 'gym' ? 'Gym · Mon–Fri upper / lower' : 'Travel · 3-day rotation', title: 'Schedule' };
+  if (s === 'workout') return { kicker: workoutMode === 'gym' ? 'Gym · ' + trainingDaysLabel() + (cableOut() ? ' · cable out' : '') : 'Travel · 3-day rotation', title: 'Schedule' };
   return { kicker: kickerDate(todayStr()), title: 'Today' };
 }
 
@@ -1822,12 +1945,13 @@ function calendarFooter(){
   const today = todayStr();
   let html = '';
   if (workoutMode === 'gym'){
-    html += '<div class="rule"><b>Mon–Fri · Upper A → Lower A → Upper B → Lower B</b><br>'
-      + 'Weekends off. Missed workouts move to the next weekday. Starts September 21.<br>'
+    html += '<div class="rule"><b>' + trainingDaysLabel() + ' · Upper A → Lower A → Upper B → Lower B</b><br>'
+      + 'Missed workouts move to the next training day.' + (cableOut() ? ' <b>Cable out:</b> cable exercises are swapped for dumbbell or bodyweight ones.' : '') + '<br>'
       + (gymRamp(today) ? 'Start with 2 working sets per exercise for two weeks.' : 'Regular set counts enabled for new sessions.')
       + '<br>Leave 2–3 reps in reserve. Rest 2–3 min on main lifts, 60–90 sec on accessories.';
     if (today >= addDays(GYM_START,14)) html += '<button class="btn btn-secondary" onclick="setFullVolume(' + gymRamp(today) + ')">'
       + (gymRamp(today) ? 'Recovery feels good — use regular sets' : 'Return to two sets') + '</button>';
+    html += '<button class="btn btn-secondary" onclick="openPlanSettings()">Plan settings · days, cable, exercises</button>';
     html += '</div>';
   } else {
     const bi = blockInfo(today);
@@ -2524,7 +2648,13 @@ function openExerciseModal(ds, i){
        + ' × ' + prev.reps.filter(r => r !== undefined && r !== null && r !== '').join(', ') + '</div>';
   }
 
-  h += '<div class="form-group"><label class="form-label">Swap exercise (' + ex.muscle + ')</label><div class="swap-list">';
+  const type = getDayType(ds);
+  const planSlot = isGymDay(ds) && GYM_TEMPLATES[type] && i < GYM_TEMPLATES[type].length;
+  if (window._swapScope === undefined || window._swapFor !== ds + '/' + i){ window._swapScope = 'day'; window._swapFor = ds + '/' + i; }
+  h += '<div class="form-group"><label class="form-label">Swap exercise (' + esc(ex.muscle) + ')</label>';
+  if (planSlot) h += '<div class="swap-scope"><button class="' + (window._swapScope === 'day' ? 'on' : '') + '" onclick="setSwapScope(\'' + ds + '\',' + i + ',\'day\')">Just this day</button>'
+    + '<button class="' + (window._swapScope === 'plan' ? 'on' : '') + '" onclick="setSwapScope(\'' + ds + '\',' + i + ',\'plan\')">From now on (' + esc(type) + ')</button></div>';
+  h += '<div class="swap-list">';
   swaps.forEach(n => {
     h += '<div class="swap-chip' + (n === ex.exercise ? ' selected' : '') + '"'
        + ' onclick="swapExercise(\'' + ds + '\',' + i + ',\'' + q(n) + '\')">' + esc(n) + '</div>';
@@ -2543,7 +2673,12 @@ function openExerciseModal(ds, i){
   document.getElementById('modal-overlay').classList.add('show');
 }
 
+function setSwapScope(ds, i, scope){ window._swapScope = scope === 'plan' ? 'plan' : 'day'; openExerciseModal(ds, i); }
 function swapExercise(ds, i, name){
+  // "From now on": the plan slot changes too (v61). This day always changes.
+  const type = getDayType(ds);
+  if (window._swapScope === 'plan' && window._swapFor === ds + '/' + i && isGymDay(ds) && GYM_TEMPLATES[type] && i < GYM_TEMPLATES[type].length)
+    setSlotChoice(type, i, { exercise: name });
   const plan = editPlan(ds);
   revertProgression(ds, i, plan[i] && plan[i].exercise);   // before the name changes
   plan[i].exercise = name;
@@ -2637,6 +2772,87 @@ function doAddExercise(ds){
 // plan while the modal covers the list, so rendering there is wasted work — but
 // something has to repaint it, or the list keeps showing the pre-edit exercise
 // until an unrelated action happens to redraw.
+// ==========================================
+// WORKOUT PLAN SETTINGS (v61, revamp gate 4)
+// ==========================================
+// On the More tab. Training days, the cable switch, and each gym workout's
+// exercises: tap one to change it or its sets from now on. Only names from
+// the catalog are ever offered, and the handlers carry indexes, not names.
+function renderPlanCard(){
+  let h = '<div class="admin-card plan-card" id="plan-card"><h3>🏋️ Workout plan (Gym)</h3>';
+  h += '<div class="admin-line">Training days <span class="plan-hint">· 3–5 recommended</span></div><div class="plan-days">';
+  const days = trainingDays();
+  [1,2,3,4,5,6,0].forEach(d => {
+    h += '<button class="' + (days.includes(d) ? 'on' : '') + '" onclick="toggleTrainingDay(' + d + ')" aria-pressed="' + days.includes(d) + '">' + DAY_SHORT[d] + '</button>';
+  });
+  h += '</div>';
+  h += '<div class="admin-line">Cable attachment</div><div class="plan-cable">'
+    + '<button class="' + (cableOut() ? '' : 'on') + '" onclick="setCableOut(false)">Working</button>'
+    + '<button class="' + (cableOut() ? 'on warn' : '') + '" onclick="setCableOut(true)">Broken / unavailable</button></div>';
+  if (cableOut()) h += '<div class="plan-hint">Cable exercises show their dumbbell or bodyweight replacement on upcoming days. Days you’ve logged keep what you did.</div>';
+  GYM_ROTATION.forEach(type => {
+    h += '<div class="plan-type" style="color:' + typeColor(type) + '">' + esc(type) + '</div>';
+    GYM_TEMPLATES[type].forEach((base, k) => {
+      const c = slotChoice(type, k);
+      const name = c && c.exercise && PROGRESSION[c.exercise] ? c.exercise : base.exercise;
+      const sets = c && validSets(c.sets) ? c.sets : base.sets;
+      const alt = cableOut() && CABLE_ALTS[name];
+      h += '<button class="plan-slot" onclick="openSlotEditor(\'' + type + '\',' + k + ')">'
+        + '<span class="plan-n">' + (k + 1) + '</span><span class="plan-main"><b>' + esc(alt ? alt.exercise : name) + '</b>'
+        + '<small>' + sets + ' sets' + (alt ? ' · replaces ' + esc(name) + ' while the cable is out' : '') + (c ? ' · <i>changed</i>' : '') + '</small></span><span class="plan-edit">Change</span></button>';
+    });
+  });
+  h += '<div class="plan-hint">Changes apply to upcoming days. Set counts start at 2 during the first two weeks unless you choose one here.</div></div>';
+  return h;
+}
+function openPlanSettings(){
+  switchSection('admin');
+  const el = document.getElementById('plan-card');
+  if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+let _slotEdit = null;   // { type, k, names } while the slot sheet is open
+function openSlotEditor(type, k){
+  const base = GYM_TEMPLATES[type] && GYM_TEMPLATES[type][k];
+  if (!base) return;
+  const c = slotChoice(type, k);
+  const cur = c && c.exercise && PROGRESSION[c.exercise] ? c.exercise : base.exercise;
+  const sets = c && validSets(c.sets) ? c.sets : base.sets;
+  const group = PROGRESSION[cur].group;
+  // Same muscle group first, then everything else, so any exercise can go anywhere.
+  const all = Object.keys(PROGRESSION);
+  const names = all.filter(n => PROGRESSION[n].group === group).concat(all.filter(n => PROGRESSION[n].group !== group));
+  _slotEdit = { type, k, names };
+  let h = '<h2>' + esc(type) + ' · exercise ' + (k + 1) + '</h2>';
+  h += '<div class="sub">Plan: ' + esc(base.exercise) + ' · ' + base.sets + ' sets. Your choice applies from now on.</div>';
+  h += '<div class="form-group"><label class="form-label">Sets</label><div class="sets-controls">'
+    + '<button class="sets-btn" onclick="slotSets(-1)">−</button><span class="sets-num">' + sets + '</span>'
+    + '<button class="sets-btn" onclick="slotSets(1)">+</button></div></div>';
+  h += '<div class="form-group"><label class="form-label">Exercise · ' + esc(group) + ' first</label><div class="swap-list">';
+  names.forEach((n, j) => {
+    if (j > 0 && PROGRESSION[n].group !== PROGRESSION[names[j - 1]].group) h += '<div class="swap-group">' + esc(PROGRESSION[n].group) + '</div>';
+    h += '<div class="swap-chip' + (n === cur ? ' selected' : '') + '" onclick="slotPick(' + j + ')">' + esc(n) + (CABLE_ALTS[n] ? ' <small>(cable)</small>' : '') + '</div>';
+  });
+  h += '</div></div>';
+  if (c) h += '<button class="btn btn-secondary" onclick="slotReset()">Reset to plan (' + esc(base.exercise) + ', ' + base.sets + ' sets)</button>';
+  h += '<button class="btn btn-secondary" onclick="closeModal()">Done</button>';
+  document.getElementById('modal').innerHTML = h;
+  document.getElementById('modal-overlay').classList.add('show');
+}
+function slotPick(j){
+  const e = _slotEdit; if (!e || !e.names[j]) return;
+  if (setSlotChoice(e.type, e.k, { exercise: e.names[j] })){ render(); openSlotEditor(e.type, e.k); toast('From now on: ' + e.names[j]); }
+}
+function slotSets(d){
+  const e = _slotEdit; if (!e) return;
+  const c = slotChoice(e.type, e.k);
+  const cur = c && validSets(c.sets) ? c.sets : GYM_TEMPLATES[e.type][e.k].sets;
+  if (setSlotChoice(e.type, e.k, { sets: Math.max(1, Math.min(6, cur + d)) })){ render(); openSlotEditor(e.type, e.k); }
+}
+function slotReset(){
+  const e = _slotEdit; if (!e) return;
+  resetSlotChoice(e.type, e.k); render(); openSlotEditor(e.type, e.k);
+}
+
 function closeModal(){
   document.getElementById('modal-overlay').classList.remove('show');
   render();
@@ -2703,7 +2919,7 @@ function renderAdmin(){
   const card = (title, body) => '<div class="admin-card"><h3>' + title + '</h3>' + body + '</div>';
   const line = t => '<div class="admin-line">' + t + '</div>';
   const btn = (act, label, cls) => '<button class="btn ' + (cls || 'btn-secondary') + '" data-act="' + act + '">' + label + '</button>';
-  let h = '<div class="admin">';
+  let h = '<div class="admin">' + renderPlanCard();
 
   let sync;
   if (!k){

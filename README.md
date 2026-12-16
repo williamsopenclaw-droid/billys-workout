@@ -19,6 +19,14 @@ The app opens here. It shows today's workout (or, on a rest day, the next one), 
 ### Calendar tab
 **Week** lists this week and next; **Month** shows the month grid (the arrows move between months; **Today** returns to this month). **Gym / Travel** sits beside it. Tap a workout to open it; the ← at the top goes back to where you came from.
 
+### Your plan (More → Workout plan)
+- **Training days:** tap the weekdays you train (3–5 works best). The four workouts rotate through those days, and a missed one moves to the next training day.
+- **Cable attachment:** set **Broken / unavailable** while it's out — cable exercises on upcoming days switch to dumbbell or bodyweight ones (seated cable row → chest-supported dumbbell row, face pull → reverse fly, pushdown → overhead dumbbell extension, cable crunch → hanging leg raises, lat pulldown → chin-ups). Set **Working** when it's fixed. Days you've already logged keep what you did.
+- **Change an exercise or its sets for good:** tap **Change** next to it. **Reset to plan** undoes it.
+- During a workout, **Exercise settings → Swap exercise** asks **Just this day** or **From now on**.
+
+The Calendar's **Plan settings** button goes to the same place.
+
 ### Logging a workout
 Tap **Start workout** on Today (or a workout in the Calendar). You get one exercise at a time:
 - The weight and reps start where you left off last time. Use the big **−** / **+** buttons (or tap a number to type it).

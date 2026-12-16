@@ -10,7 +10,9 @@ let checks=0, finished=false;
 // An async test that never settles lets Node exit quietly with code 0 — which
 // looks like a pass. Treat not reaching the end as a failure.
 process.on('exit',()=>{ if(!finished){ console.error('TESTS DID NOT FINISH after '+checks+' assertions'); process.exitCode=1; } });
-function app(date='2026-09-20', saved=null){
+// opts.realDays: keep v61's default training days (Mon/Tue/Thu/Fri). Without it the
+// older schedule tests run on the Mon–Fri week they were written for.
+function app(date='2026-09-20', saved=null, opts={}){
   const elements=new Map(), memory=new Map(), listeners={}, winListeners={};
   // history: back() drops the top entry and fires popstate, like Android's back
   // button; backing out of the last entry records that the app closed.
@@ -36,6 +38,7 @@ function app(date='2026-09-20', saved=null){
     confirm:()=>true,prompt:()=>null,Blob,URL,crypto:require('node:crypto').webcrypto,
     fetch:()=>Promise.reject(new Error('offline'))});
   vm.runInContext(scripts[0][1],ctx);
+  if(!opts.realDays) vm.runInContext("GYM_DEFAULT_DAYS.splice(0,GYM_DEFAULT_DAYS.length,1,2,3,4,5);invalidateProjection();render()",ctx);
   return {run:s=>vm.runInContext(s,ctx),el,memory,hist,fire:t=>(listeners[t]||[]).forEach(f=>f({}))};
 }
 function eq(actual,expected){assert.deepEqual(actual === undefined ? undefined : JSON.parse(JSON.stringify(actual)),expected);checks++;}
@@ -66,7 +69,9 @@ for (const name of variants){
   ok(sw.el('modal').innerHTML.includes(name));
 }
 const oldVariants=app('2026-10-02');
-oldVariants.run("setDayType('2026-09-21','Upper A');onRepChange({value:'7'},'2026-09-21',1,0);onRepChange({value:'9'},'2026-09-21',2,0);saveState()");
+// A day logged under the pre-v61 Upper A carries its own snapshot (as pinIfNeeded saves it).
+oldVariants.run("setDayType('2026-09-21','Upper A');S().dayPlans['2026-09-21']=[{muscle:'Chest',exercise:'Barbell Bench Press',sets:3},{muscle:'Back',exercise:'Pull-ups (Wide/Neutral)',sets:3},{muscle:'Back',exercise:'Dumbbell Row',sets:2}]");
+oldVariants.run("onRepChange({value:'7'},'2026-09-21',1,0);onRepChange({value:'9'},'2026-09-21',2,0);saveState()");
 const keptVariants=app('2026-10-03',JSON.parse(oldVariants.memory.get('caprica_workout_v2')));
 eq(keptVariants.run("getPreviousStats('Pull-ups (Wide/Neutral)','2026-10-03').reps[0]"),7);
 eq(keptVariants.run("getPreviousStats('Dumbbell Row','2026-10-03').reps[0]"),9);
@@ -273,8 +278,11 @@ eq(a.run("Array.from({length:14},(_,i)=>getDayType(addDays('2026-09-21',i)))"),
  ['Upper A','Lower A','Upper B','Lower B','Upper A','Rest','Rest','Lower A','Upper B','Lower B','Upper A','Lower A','Rest','Rest']);
 eq(a.run("getDayType('2026-09-20')"),'Rest');
 eq(a.run("getPlan('2026-09-21').map(e=>[e.exercise,e.sets,e.range])"),[
- ['Barbell Bench Press',2,'6-10'],['Pull-ups (Wide/Neutral)',2,'5-10'],['Dumbbell Row',2,'8-12 / arm'],['DB Lateral Raise',2,'12-20'],['Dumbbell Curl',2,'10-15']]);
-ok(a.run("GYM_ROTATION.every(t=>GYM_TEMPLATES[t].every(e=>!/cable|pulldown|leg extension/i.test(e.exercise)))"));
+ ['Barbell Bench Press',2,'6-10'],['Pull-ups (Wide/Neutral)',2,'5-10'],['Seated Cable Row',2,'8-12'],['Seated Dumbbell Press',2,'8-12'],['Face Pull',2,'12-15'],['Tricep Pushdown (rope)',2,'10-15']]);
+// v61: cables are allowed, but every cable exercise in the plan has a replacement that needs no cable.
+ok(a.run("GYM_ROTATION.every(t=>GYM_TEMPLATES[t].every(e=>!/cable|pulldown|pushdown|face pull/i.test(e.exercise) || CABLE_ALTS[e.exercise]))"));
+ok(a.run("Object.values(CABLE_ALTS).every(e=>!/cable|pulldown|pushdown|face pull|leg extension/i.test(e.exercise) && PROGRESSION[e.exercise])"));
+ok(a.run("GYM_ROTATION.every(t=>GYM_TEMPLATES[t].every(e=>!/leg extension|leg curls/i.test(e.exercise)))"));   // no machines
 a.run("onRepChange({value:'10'},'2026-09-21',0,0);onRepChange({value:'10'},'2026-09-21',0,1)");
 eq(a.run("PROGRESSION['Barbell Bench Press'].weight"),'150');
 ok(a.run("allSetsAtTop('2026-09-21',0)"));
@@ -291,11 +299,11 @@ eq(a.run("PROGRESSION['Barbell Bench Press'].weight"),'150');
 eq(a.run("getPlan('2026-09-21')[0].range"),undefined); // new lift uses its own range, never the old one
 a.run("onRepChange({value:'12'},'2026-09-21',2,0);onRepChange({value:'12'},'2026-09-21',2,1)");
 a.el('weight-step').value='2.5'; a.run("approveIncrease('2026-09-21',2)");
-eq(a.run("PROGRESSION['Dumbbell Row'].weight"),'42.5');
+eq(a.run("PROGRESSION['Seated Cable Row'].weight"),'177.5');                    // the kept old weight (175) + 2.5
 a.run("onRepChange({value:'10'},'2026-09-21',1,0);onRepChange({value:'10'},'2026-09-21',1,1);approveIncrease('2026-09-21',1)");
 eq(a.run("PROGRESSION['Pull-ups (Wide/Neutral)'].weight"),'BW');
 ok(a.memory.get('caprica_workout_v2'));
-eq(a.run("getPlan('2026-09-21').length"),5);
+eq(a.run("getPlan('2026-09-21').length"),6);
 a.run("setFullVolume(true)");
 eq(a.run("S().fullVolumeFrom"),undefined);
 // Misses slide without consuming the sequence.
@@ -334,7 +342,7 @@ const ramp=app('2026-10-05');
 ramp.run("setDayType('2026-09-21','Upper A');onRepChange({value:'8'},'2026-09-21',0,0);setFullVolume(true)");
 eq(ramp.run("getPlan('2026-09-21')[0].sets"),2);
 eq(ramp.run("templateFor('2026-10-05','Upper A')[0].sets"),3);
-eq(ramp.run("templateFor('2026-10-05','Upper A')[2].sets"),2);
+eq(ramp.run("templateFor('2026-10-05','Upper A')[3].sets"),2);   // v61: slot 3 (Seated Dumbbell Press) is a 2-set accessory
 ramp.run("onRepChange({value:'8'},'2026-10-05',0,0);setFullVolume(false)");
 eq(ramp.run("getPlan('2026-10-05')[0].sets"),3);
 eq(ramp.run("templateFor('2026-10-06','Upper A')[0].sets"),2);
@@ -1564,7 +1572,7 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   const LD='2026-09-23', lgH=()=>lg.el('workout-container').innerHTML;
   lg.run("goToDay('"+LD+"')");
   let h=lgH();
-  for (const t of ['id="logger"','Upper A · 1 of 5<','Barbell Bench Press','Set 1 of 2 · target 6-10','First time logging this one.','id="lg-weight" type="text" inputmode="decimal" value="150"','id="lg-reps" type="text" inputmode="numeric" value="6"','Done · rest','<details class="table-fold">','Exercises'])
+  for (const t of ['id="logger"','Upper A · 1 of 6<','Barbell Bench Press','Set 1 of 2 · target 6-10','First time logging this one.','id="lg-weight" type="text" inputmode="decimal" value="150"','id="lg-reps" type="text" inputmode="numeric" value="6"','Done · rest','<details class="table-fold">','Exercises'])
     ok(h.includes(t),t);
   ok(h.indexOf('id="logger"') < h.indexOf('sheet-header'));                      // the table folds away below
   ok(h.indexOf('Before workout') < h.indexOf('id="logger"'));
@@ -1587,7 +1595,7 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   // The last set finishes the exercise and moves on (pull-ups: bodyweight, no weight stepper).
   lg.run("logDone()");
   eq(lg.run("S().sessionLog['"+LD+"'][0].done"),true); eq(lg.run("loggerIndex('"+LD+"')"),1);
-  h=lgH(); ok(h.includes('Upper A · 2 of 5<')); ok(h.includes('Bodyweight')); ok(!h.includes('id="lg-weight"')); ok(h.includes('✓ Barbell Bench Press'));
+  h=lgH(); ok(h.includes('Upper A · 2 of 6<')); ok(h.includes('Bodyweight')); ok(!h.includes('id="lg-weight"')); ok(h.includes('✓ Barbell Bench Press'));
   // Fix an earlier set: tap its dot, change it, save. No rest for an edit.
   lg.run("restSkip();logPickSet('"+LD+"',0,0)");
   h=lgH(); ok(h.includes('Save set 1')); ok(h.includes('id="lg-reps" type="text" inputmode="numeric" value="8"'));
@@ -1614,7 +1622,7 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   ok(up.run("logGo('"+LD+"',0);renderLogger('"+LD+"')").includes('Every set hit 10 — raise the weight next time?'));
   eq(up.run("getProgression()['Barbell Bench Press'].weight"),'150');             // not raised until approved
   // Finishing every exercise ends the workout: no rest, a toast, all ticked.
-  for (let k=0;k<5;k++) up.run("logGo('"+LD+"',"+k+");while(firstOpenSet('"+LD+"',"+k+",getPlan('"+LD+"')["+k+"])!==-1){logType('reps','8');logDone();}");
+  for (let k=0;k<6;k++) up.run("logGo('"+LD+"',"+k+");while(firstOpenSet('"+LD+"',"+k+",getPlan('"+LD+"')["+k+"])!==-1){logType('reps','8');logDone();}");
   eq(up.run("restTimer"),null); ok(up.el('toast').textContent.includes('Workout done')); ok(up.el('workout-container').innerHTML.includes('All exercises done'));
   ok(up.el('workout-container').innerHTML.includes('Workout finished'));
   // Logging without touching the weight still pins the day (and today's load).
@@ -1625,8 +1633,87 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   rb.run("getSession('"+LD+"',0).progressed=true;getSession('"+LD+"',0).progressedFrom=150;getProgression()['Barbell Bench Press'].weight='155'");
   rb.run("logPickSet('"+LD+"',0,1);logType('reps','8');logDone()");
   eq(rb.run("getProgression()['Barbell Bench Press'].weight"),'150'); ok(rb.el('toast').textContent.includes('back to 150'));
+  // --- v61 plan settings: training days, cable switch, standing swaps ---
+  // The real default week is Mon / Tue / Thu / Fri; the rotation fills those days.
+  const g4pd=app('2026-09-20',null,{realDays:true});
+  eq(g4pd.run("trainingDays()"),[1,2,4,5]);
+  eq(g4pd.run("Array.from({length:14},(_,i)=>getDayType(addDays('2026-09-21',i)))"),
+   ['Upper A','Lower A','Rest','Upper B','Lower B','Rest','Rest','Upper A','Lower A','Rest','Upper B','Lower B','Rest','Rest']);
+  g4pd.memory.set('caprica_workout_sync_key','bw-'+'0'.repeat(48));
+  g4pd.memory.set('caprica_workout_sync_meta',JSON.stringify({syncedAt:'t1',dirty:false}));
+  g4pd.run("toggleTrainingDay(3)");                                                // add Wednesday
+  eq(g4pd.run("store.gym.planSettings.trainingDays"),[1,2,3,4,5]); eq(g4pd.run("getDayType('2026-09-23')"),'Upper B');
+  eq(JSON.parse(g4pd.memory.get('caprica_workout_sync_meta')).dirty,true);         // a real setting: it syncs
+  for (const bad of ["setTrainingDays([])","setTrainingDays([7])","setTrainingDays(['1'])","setTrainingDays([1,1.5])","setTrainingDays('1,2')"]) eq(g4pd.run(bad),false,bad);
+  g4pd.run("setTrainingDays([2])"); g4pd.run("toggleTrainingDay(2)"); eq(g4pd.run("trainingDays()"),[2]);   // never zero days
+  ok(g4pd.el('toast').textContent.includes('at least one'));
+  eq(g4pd.run("trainingDaysLabel()"),'Tue'); g4pd.run("setTrainingDays([1,2,3,4,5])"); eq(g4pd.run("trainingDaysLabel()"),'Mon–Fri');
+  // Cable out: upcoming cable exercises show their replacement; logged days keep what was done.
+  const g4cb=app('2026-10-05');
+  g4cb.run("onRepChange({value:'8'},'2026-10-05',2,0)");                           // Mon Oct 5 logged with the cable
+  g4cb.run("setCableOut(true)");
+  eq(g4cb.run("getPlan('2026-10-05')[2].exercise"),'Seated Cable Row');
+  const g4up=d=>g4cb.run("templateFor('"+d+"','Upper A').map(e=>e.exercise)");
+  eq(g4up('2026-10-12'),['Barbell Bench Press','Pull-ups (Wide/Neutral)','Dumbbell Row (Chest Supported)','Seated Dumbbell Press','Reverse Fly','Overhead Dumbbell Triceps Extension']);
+  eq(g4cb.run("templateFor('2026-10-12','Lower A')[4].exercise"),'Hanging Leg Raises');
+  eq(g4cb.run("templateFor('2026-10-12','Upper B')[1].exercise"),'Chin-ups');
+  eq(g4cb.run("templateFor('2026-10-12','Upper A')[2].range"),'8-12');               // the replacement's own targets
+  ok(g4cb.run("renderAdmin()").includes('replaces Seated Cable Row while the cable is out'));
+  g4cb.run("switchSection('workout')"); ok(g4cb.el('screen-kicker').textContent.includes('cable out'));
+  ok(g4cb.el('workout-container').innerHTML.includes('Plan settings'));
+  g4cb.run("setSlotChoice('Upper A',2,{sets:4})"); eq(g4cb.run("templateFor('2026-10-12','Upper A')[2].sets"),4);   // the replacement keeps your set count
+  g4cb.run("resetSlotChoice('Upper A',2)");
+  ok(g4cb.el('workout-container').innerHTML.includes('onclick="openPlanSettings()"'));
+  g4cb.run("openPlanSettings()"); eq(g4cb.run("viewState.section"),'admin');
+  g4cb.run("setCableOut(false)"); eq(g4up('2026-10-12')[2],'Seated Cable Row'); eq(g4cb.run("store.gym.planSettings.cableOut"),false);
+  // Standing swaps: a slot's exercise and/or sets from now on; matching the plan clears it.
+  const g4sl=app('2026-10-05');
+  eq(g4sl.run("setSlotChoice('Upper A',2,{exercise:'Dumbbell Row'})"),true);
+  eq(JSON.parse(g4sl.memory.get('caprica_workout_v2')).store.gym.planSettings.slots['Upper A'][2],{exercise:'Dumbbell Row'});   // saved
+  eq(g4sl.run("templateFor('2026-10-12','Upper A')[2].exercise"),'Dumbbell Row');
+  eq(g4sl.run("templateFor('2026-10-12','Upper A')[2].range"),undefined);             // the catalog's range applies
+  eq(g4sl.run("templateFor('2026-10-12','Upper A')[2].sets"),2);                      // ramp still applies to plan sets
+  g4sl.run("setSlotChoice('Upper A',2,{sets:4})");
+  eq(g4sl.run("templateFor('2026-10-12','Upper A')[2].sets"),4);                      // a chosen count wins over the ramp
+  eq(g4sl.run("store.gym.planSettings.slots['Upper A'][2]"),{exercise:'Dumbbell Row',sets:4});
+  for (const bad of ["setSlotChoice('Upper Z',0,{sets:3})","setSlotChoice('Upper A',9,{sets:3})","setSlotChoice('Upper A',-1,{sets:3})","setSlotChoice('Upper A',0,{exercise:'Nope'})","setSlotChoice('Upper A',0,{sets:7})","setSlotChoice('Upper A',0,{sets:'3'})","setSlotChoice('Upper A',0,null)"]) eq(g4sl.run(bad),false,bad);
+  g4sl.run("setSlotChoice('Upper A',2,{exercise:'Seated Cable Row'})");             // back to the plan's exercise
+  eq(g4sl.run("store.gym.planSettings.slots['Upper A'][2]"),{sets:4});
+  g4sl.run("setSlotChoice('Upper A',2,{sets:3})"); eq(g4sl.run("store.gym.planSettings.slots['Upper A']"),undefined);
+  // A chosen cable exercise also gives way while the cable is out.
+  g4sl.run("setSlotChoice('Upper B',4,{exercise:'Cable Curl'});setCableOut(true)");
+  eq(g4sl.run("templateFor('2026-10-12','Upper B')[4].exercise"),'Dumbbell Curl');
+  // Unknown fields survive edits and a reload (an older build must not drop them either).
+  g4sl.run("store.gym.planSettings.future={x:1};store.gym.planSettings.slots['Upper B'][4].note='keep';setSlotChoice('Upper B',4,{sets:3});saveState()");
+  const g4slr=app('2026-10-05',JSON.parse(g4sl.memory.get('caprica_workout_v2')));
+  eq(g4slr.run("store.gym.planSettings.future"),{x:1}); eq(g4slr.run("store.gym.planSettings.slots['Upper B'][4]"),{exercise:'Cable Curl',note:'keep',sets:3});
+  eq(g4slr.run("cableOut()"),true); eq(g4slr.run("templateFor('2026-10-12','Upper B')[4].exercise"),'Dumbbell Curl');
+  g4slr.run("resetSlotChoice('Upper B',4)"); eq(g4slr.run("store.gym.planSettings.slots['Upper B']"),undefined);
+  // Garbage in synced settings falls back safely.
+  const g4gz=app('2026-10-05'); g4gz.run("store.gym.planSettings={trainingDays:['x',9],cableOut:'yes',slots:{'Upper A':{0:{exercise:'Nope',sets:99}}}}");
+  eq(g4gz.run("trainingDays()"),[1,2,3,4,5]); eq(g4gz.run("cableOut()"),false); eq(g4gz.run("templateFor('2026-10-12','Upper A')[0].exercise"),'Barbell Bench Press');
+  // The More tab's plan card and slot sheet.
+  const g4pc=app('2026-10-05');
+  g4pc.run("switchSection('admin')"); let g4pch=g4pc.el('workout-container').innerHTML;
+  ok(g4pch.indexOf('Workout plan (Gym)') < g4pch.indexOf('☁️ Sync'));
+  eq((g4pch.match(/class="plan-slot"/g)||[]).length,23); ok(g4pch.includes('aria-pressed="true">Mon')); ok(g4pch.includes('aria-pressed="false">Sat'));
+  g4pc.run("openSlotEditor('Upper A',2)"); let g4mh=g4pc.el('modal').innerHTML;
+  ok(g4mh.includes('Upper A · exercise 3')); ok(g4mh.includes('Plan: Seated Cable Row · 3 sets')); ok(!g4mh.includes('Reset to plan'));
+  g4pc.run("slotPick(_slotEdit.names.indexOf('Dumbbell Row (Chest Supported)'));slotSets(1)");
+  eq(g4pc.run("store.gym.planSettings.slots['Upper A'][2]"),{exercise:'Dumbbell Row (Chest Supported)',sets:4});
+  ok(g4pc.el('modal').innerHTML.includes('Reset to plan')); ok(g4pc.el('workout-container').innerHTML.includes('<i>changed</i>'));
+  g4pc.run("slotReset()"); eq(g4pc.run("store.gym.planSettings.slots['Upper A']"),undefined);
+  g4pc.el('toast').textContent=''; g4pc.run("slotPick(9999)"); eq(g4pc.el('toast').textContent,''); eq(g4pc.run("store.gym.planSettings.slots['Upper A']"),undefined);
+  // Exercise settings on a workout day: "Just this day" (default) or "From now on".
+  const g4fs2=app('2026-10-05');
+  g4fs2.run("openExerciseModal('2026-10-05',2)"); ok(g4fs2.el('modal').innerHTML.includes('From now on (Upper A)'));
+  g4fs2.run("swapExercise('2026-10-05',2,'Dumbbell Row')");
+  eq(g4fs2.run("getPlan('2026-10-05')[2].exercise"),'Dumbbell Row'); eq(g4fs2.run("slotChoice('Upper A',2)"),null);
+  g4fs2.run("openExerciseModal('2026-10-06',3);setSwapScope('2026-10-06',3,'plan');swapExercise('2026-10-06',3,'Hip Thrust')");
+  eq(g4fs2.run("slotChoice('Lower A',3)"),{exercise:'Hip Thrust'}); eq(g4fs2.run("getPlan('2026-10-06')[3].exercise"),'Hip Thrust');
+  g4fs2.run("openExerciseModal('2026-10-05',1)"); eq(g4fs2.run("window._swapScope"),'day');   // each exercise starts on "Just this day"
   // Timed exercises count seconds in fives.
-  const pk=app('2026-09-23'); pk.run("goToDay('2026-09-24');logGo('2026-09-24',4)");
+  const pk=app('2026-09-23'); pk.run("setDayType('2026-09-24','Lower A');S().dayPlans['2026-09-24']=[{muscle:'Core',exercise:'Plank',sets:2,range:'20-45 sec',top:45}];goToDay('2026-09-24')");
   ok(pk.el('workout-container').innerHTML.includes('<span>SEC</span>')); pk.run("logStep('reps',1)");
   ok(pk.el('workout-container').innerHTML.includes('id="lg-reps" type="text" inputmode="numeric" value="25"'));
   // Names and cues are escaped.
@@ -1641,5 +1728,5 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
 
 
   finished=true;
-  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list and the v60 logger.');
+  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list the v60 logger and v61 plan settings.');
 })().catch(e=>{console.error(e);process.exit(1);});

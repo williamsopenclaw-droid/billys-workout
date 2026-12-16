@@ -1,4 +1,4 @@
-const VERSION = 'v60';
+const VERSION = 'v61';
 const CACHE = `billys-workout-${VERSION}`;
 const ASSETS = [
   'index.html',

@@ -6,6 +6,20 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-15 — v61: New programme, and plan settings you control
+
+Revamp gate 4 of 4, approved by William: fat loss while keeping strength, 3–5 days, ~1 hour, now using the rack's cable attachment and the heavier dumbbells.
+
+- **Programme** (`GYM_TEMPLATES`): Upper A bench / pull-ups / seated cable row / seated DB press / face pull / rope pushdown; Lower A back squat / RDL (3 sets) / Bulgarian split squat / calf raise (3) / cable crunch; Upper B DB overhead press (3) / lat pulldown / DB bench / DB row / lateral raise / curl; Lower B front squat / hip thrust / sliding hamstring curl / reverse lunge / calf raise / dead bug. Existing names kept where possible so trends carry on; the catalog's old saved weights for the returning exercises were kept, as William asked (Lat Pulldown 200, Seated Cable Row 175, Face Pull 35, Pushdown 80, Cable Crunch 140, Hip Thrust 150, Front Squat 115).
+- **History is safe:** gym days snapshot their exercise list when first logged or edited (`pinIfNeeded`), so the new plan only reaches days not yet touched.
+- **Plan settings** (More → Workout plan, or Calendar → Plan settings), stored in `store.gym.planSettings` and synced:
+  - **Training days** (`trainingDays`; default Mon/Tue/Thu/Fri, William's pick). The rotation fills those days; misses slide to the next one.
+  - **Cable working / broken** (`cableOut`). While broken, every cable exercise on an untouched day shows its replacement (`CABLE_ALTS`: cable row → chest-supported DB row, face pull → reverse fly, pushdown → overhead DB extension, cable crunch → hanging leg raises, lat pulldown → chin-ups). (William’s cable wire is broken as of this release; he switches it to Broken himself — the app never changes it on its own.)
+  - **Each slot's exercise and sets, from now on** (`slots`), with Reset to plan. Exercise settings on a workout day now offers **Just this day** (default) or **From now on**.
+- Unknown fields in the settings survive edits and older builds; bad values fall back to the plan.
+
+Validation: syntax and 1,277 assertions passed (old tests that pinned the previous plan's contents were updated deliberately; the Mon–Fri schedule tests run on a harness default, and new tests cover the real default). 28 new deliberate mutations caught (four survivors on the first run led to new tests), and the v60 logger set still passes. Browser check at 375px on localhost (no sync code): Broken swapped today's and upcoming cable exercises, a training-day tap moved the rotation, the slot sheet opens, no overflow or console errors.
+
 ## 2026-12-15 — v60: Log one exercise at a time
 
 Revamp gate 3 of 4. A workout day now opens on a logger instead of the spreadsheet:
