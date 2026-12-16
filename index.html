@@ -505,10 +505,19 @@ body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sa
 .td-label{font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
 .td-type{font-family:var(--display);font-size:64px;line-height:.95;font-weight:800;text-transform:uppercase}
 .td-sub{font-size:15px;color:var(--muted)}
-.td-lifts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
-.td-lift{background:var(--surface);border-radius:14px;padding:12px;min-width:0}
-.td-lift b{display:block;font-family:var(--display);font-size:28px;font-weight:700;line-height:1.1}
-.td-lift span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-lifts{display:grid;gap:6px;margin-bottom:12px}
+.td-lift{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--surface);border-radius:14px;padding:10px 12px;min-width:0}
+.td-lift .td-n{font-family:var(--display);font-size:18px;font-weight:700;color:var(--muted);text-align:center}
+.td-ex{font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.td-sets{font-size:12px;color:var(--muted)}
+.td-lift b{font-family:var(--display);font-size:24px;font-weight:700;line-height:1;white-space:nowrap}
+.td-lift b small{font-size:12px;color:var(--muted);font-weight:600}
+.td-lift.fin{opacity:.55}.td-lift.fin .td-n{color:var(--green)}
+.feel-row,.feel-prompt{display:flex;gap:8px}
+.feel-row button,.feel-prompt button{flex:1;min-height:44px;border:none;border-radius:12px;background:var(--card);color:var(--text);font:600 14px Barlow,system-ui,sans-serif;cursor:pointer}
+.feel-row button.on{background:var(--accent);color:var(--accent-ink)}
+.feel-prompt{margin:8px 0 12px}.feel-prompt button{min-height:64px;font-size:17px}
+.feel-skip{width:100%}
 .td-go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:64px;border:none;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-size:24px;font-weight:800;letter-spacing:1px;text-transform:uppercase;cursor:pointer;margin-bottom:16px}
 .td-go svg{width:20px;height:20px;fill:currentColor}
 .td-go.secondary{background:var(--card);color:var(--text);height:56px;font-size:20px}
@@ -1126,7 +1135,7 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v61';
+const APP_VERSION = 'v62';
 // v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
 const SECTIONS = ['today', 'workout', 'food', 'admin'];
 // calView: the Calendar tab's week list or month grid (per device, like the tab).
@@ -1815,6 +1824,7 @@ function trendChart(rows,metric){
 }
 function trendCheckInSummary(ds,phase){
   const entry = workoutCheckIn(ds,phase), parts=[];
+  if (CHECKIN_RATING[phase] && CHECKIN_RATING[phase].includes(entry.rating)) parts.push(entry.rating);
   if (CHECKIN_ENERGY.includes(entry.energy)) parts.push('Energy: ' + entry.energy);
   const feeling = checkInFeeling(entry);
   if (feeling) parts.push('Feeling: ' + feeling);
@@ -2034,16 +2044,22 @@ function renderToday(){
       + '<div class="td-sub">' + (ds === today ? '' : esc(fmtLong(ds)) + ' · ') + plan.length + ' exercise' + (plan.length === 1 ? '' : 's')
       + ' · ' + sets + ' sets' + (started ? ' · ' + done + ' of ' + plan.length + ' done' : '') + '</div></div>';
     if (plan.length){
+      // Every exercise, in order: name, sets × target, and the weight to use.
       h += '<div class="td-lifts">';
-      plan.slice(0, 3).forEach((e, i) => {
+      plan.forEach((e, i) => {
         const w = getWeight(ds, i, e.exercise);
         const num = w !== '' && !isNaN(parseFloat(w));
-        h += '<div class="td-lift"><b>' + esc(w || '—') + '</b><span>' + esc(e.exercise) + (num ? ', lb' : '') + '</span></div>';
+        const pr = dayProgression(ds, e);
+        const range = (pr && pr.range) || e.range || '';
+        h += '<div class="td-lift' + (isDone(ds, i) ? ' fin' : '') + '"><span class="td-n">' + (i + 1) + '</span><div><div class="td-ex">' + esc(e.exercise) + '</div>'
+          + '<div class="td-sets">' + esc(e.sets) + ' sets' + (range ? ' × ' + esc(range) : '') + '</div></div>'
+          + '<b>' + esc(w || '—') + (num ? '<small> lb</small>' : '') + '</b></div>';
       });
       h += '</div>';
     }
     const go = ds !== today ? 'Preview' : allDone ? 'Review workout' : started ? 'Continue workout' : 'Start workout';
-    h += '<button class="td-go' + (ds !== today ? ' secondary' : '') + '" onclick="goToDay(\'' + ds + '\')">'
+    const ask = ds === today && !started && !allDone && feelAsk(ds, 'start');
+    h += '<button class="td-go' + (ds !== today ? ' secondary' : '') + '" onclick="' + (ask ? 'openFeelPrompt(\'' + ds + '\',\'start\')' : 'goToDay(\'' + ds + '\')') + '">'
       + (ds === today && !allDone ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>' : '') + go + '</button>';
   } else {
     h += '<div class="td-hero"><div class="td-label">Nothing scheduled</div><div class="td-type">Rest</div>'
@@ -2276,6 +2292,7 @@ function logDone(){
   if (res && res.dir === 'up') toast('💪 ' + res.exercise + ' → ' + res.to + ' next time');
   else if (res && res.dir === 'down') toast('↩ ' + res.exercise + ' back to ' + res.to);
   else if (workoutOver && !editing) toast('Workout done 💪');
+  if (workoutOver && !editing) askHowItWent(ds);
 }
 
 function logStep(field, dir){
@@ -2324,7 +2341,12 @@ function logMove(dir){
   const ds = viewState.dayAnchor, plan = getPlan(ds) || [];
   const i = loggerIndex(ds) + dir;
   if (i >= 0 && i < plan.length) logGo(ds, i);
-  else { logPos = { ds, i: loggerIndex(ds) }; screenBack(); }
+  else {
+    logPos = { ds, i: loggerIndex(ds) };
+    const done = dir > 0 && plan.length && plan.every((e, j) => exerciseFinished(ds, j, e));
+    screenBack();
+    if (done) askHowItWent(ds);
+  }
 }
 
 // Rest timer: a deadline, so it stays right if the phone sleeps. One shared
@@ -2353,6 +2375,9 @@ function restUpdate(){
 // Optional per-workout check-ins. Separate from exercise completion and UI state.
 const CHECKIN_ENERGY = ['Weak','Okay','Good','Strong'];
 const CHECKIN_FEELING = ['Great','Okay','Bad','Sick'];
+// v62: the check-in is one tap. Energy / feeling above are kept for older entries.
+const CHECKIN_RATING = { start: ['Strong','Normal','Weak'], end: ['Great','Average','Poor'] };
+const CHECKIN_QUESTION = { start: 'How do you feel?', end: 'How did this workout go?' };
 function workoutCheckIn(ds, phase){
   const day = S().checkIns && S().checkIns[ds];
   const entry = day && day[phase];
@@ -2365,7 +2390,8 @@ function checkInFeeling(entry){
 }
 function saveWorkoutCheckIn(ds, phase, field, value){
   if (!validDateStr(ds) || ds > todayStr() || !['start','end'].includes(phase)
-      || !['energy','feeling','note'].includes(field) || typeof value !== 'string') return false;
+      || !['energy','feeling','rating','note'].includes(field) || typeof value !== 'string') return false;
+  if (field === 'rating' && value !== '' && !CHECKIN_RATING[phase].includes(value)) return false;
   if (field === 'energy' && value !== '' && !CHECKIN_ENERGY.includes(value)) return false;
   if (field === 'feeling' && value !== '' && !CHECKIN_FEELING.includes(value)) return false;
   if (getDayType(ds) === 'Rest') return false;
@@ -2385,16 +2411,56 @@ function saveWorkoutCheckIn(ds, phase, field, value){
 function renderWorkoutCheckIn(ds, phase){
   if (ds > todayStr()) return '';
   const entry = workoutCheckIn(ds,phase), id = 'checkin-' + ds + '-' + phase;
-  const handler = field => "saveWorkoutCheckIn('" + ds + "','" + phase + "','" + field + "',this.value)";
-  let h = '<details class="workout-checkin"><summary>' + (phase === 'start' ? 'Before workout' : 'After workout') + ' · optional check-in</summary>';
-  h += '<div class="checkin-fields"><label for="' + id + '-energy">Energy</label>';
-  h += '<select class="form-select" id="' + id + '-energy" onchange="' + handler('energy') + '">';
-  h += [''].concat(CHECKIN_ENERGY).map(v => '<option value="' + v + '"' + (entry.energy === v ? ' selected' : '') + '>' + (v || 'Not recorded') + '</option>').join('') + '</select>';
-  h += '<label for="' + id + '-feeling">How are you feeling?</label><select class="form-select" id="' + id + '-feeling" onchange="' + handler('feeling') + '">';
-  h += [''].concat(CHECKIN_FEELING).map(v => '<option value="' + v + '"' + (checkInFeeling(entry) === v ? ' selected' : '') + '>' + (v || 'Not recorded') + '</option>').join('') + '</select>';
-  if (!Object.prototype.hasOwnProperty.call(entry,'feeling') && entry.sick === 'no') h += '<div class="sub">Previously recorded: not sick. Choose how you felt above.</div>';
-  h += '<label for="' + id + '-note">Note (optional)</label><textarea class="form-input" id="' + id + '-note" maxlength="500" rows="2" oninput="' + handler('note') + '">' + esc(typeof entry.note === 'string' ? entry.note.slice(0,500) : '') + '</textarea>';
-  return h + '<div class="sub">Changes save automatically with this workout.</div></div></details>';
+  const rating = CHECKIN_RATING[phase].includes(entry.rating) ? entry.rating : '';
+  let h = '<details class="workout-checkin"><summary>' + (phase === 'start' ? 'Before workout' : 'After workout') + ' · '
+    + (rating ? esc(rating) : 'optional check-in') + '</summary>';
+  h += '<div class="checkin-fields"><label>' + CHECKIN_QUESTION[phase] + '</label><div class="feel-row">';
+  CHECKIN_RATING[phase].forEach((v, k) => {
+    h += '<button class="' + (rating === v ? 'on' : '') + '" aria-pressed="' + (rating === v) + '" onclick="checkInPick(\'' + ds + '\',\'' + phase + '\',' + k + ',false)">' + v + '</button>';
+  });
+  h += '</div>';
+  const old = [];
+  if (CHECKIN_ENERGY.includes(entry.energy)) old.push('Energy: ' + entry.energy);
+  const feeling = checkInFeeling(entry);
+  if (feeling) old.push('Feeling: ' + feeling);
+  else if (!Object.prototype.hasOwnProperty.call(entry,'feeling') && entry.sick === 'no') old.push('not sick');
+  if (old.length) h += '<div class="sub">Earlier check-in: ' + esc(old.join(' · ')) + '</div>';
+  h += '<label for="' + id + '-note">Note (optional)</label><textarea class="form-input" id="' + id + '-note" maxlength="500" rows="2" oninput="saveWorkoutCheckIn(\'' + ds + '\',\'' + phase + '\',\'note\',this.value)">' + esc(typeof entry.note === 'string' ? entry.note : '') + '</textarea>';
+  return h + '<div class="sub">Tap again to clear. Changes save automatically with this workout.</div></div></details>';
+}
+// Tap a feeling. From the pop-up (prompt = true) it closes and carries on:
+// before a workout it opens the day, after it just closes.
+function checkInPick(ds, phase, k, prompt){
+  const v = (CHECKIN_RATING[phase] || [])[k];
+  if (v === undefined) return;
+  const cur = workoutCheckIn(ds, phase).rating;
+  if (!saveWorkoutCheckIn(ds, phase, 'rating', !prompt && cur === v ? '' : v)) return;
+  if (prompt) feelPromptDone(ds, phase);
+  else render();
+}
+function openFeelPrompt(ds, phase){
+  if (!CHECKIN_RATING[phase] || ds > todayStr() || getDayType(ds) === 'Rest') return;
+  let h = '<div class="modal-header"><h3>' + CHECKIN_QUESTION[phase] + '</h3></div>';
+  h += '<div class="feel-prompt">';
+  CHECKIN_RATING[phase].forEach((v, k) => {
+    h += '<button onclick="checkInPick(\'' + ds + '\',\'' + phase + '\',' + k + ',true)">' + v + '</button>';
+  });
+  h += '</div><button class="btn btn-secondary feel-skip" onclick="feelPromptSkip(\'' + ds + '\',\'' + phase + '\')">Skip</button>';
+  document.getElementById('modal').innerHTML = h;
+  document.getElementById('modal-overlay').classList.add('show');
+}
+// A skipped question isn't asked again until the app is reopened (session-only, never saved).
+const feelSkipped = new Set();
+function feelAsk(ds, phase){ return !workoutCheckIn(ds, phase).rating && !feelSkipped.has(ds + '/' + phase); }
+function feelPromptSkip(ds, phase){ feelSkipped.add(ds + '/' + phase); feelPromptDone(ds, phase); }
+function feelPromptDone(ds, phase){
+  document.getElementById('modal-overlay').classList.remove('show');
+  if (phase === 'start') goToDay(ds);
+  else render();
+}
+// After the last set of today's workout, ask once (unless already answered).
+function askHowItWent(ds){
+  if (ds === todayStr() && feelAsk(ds, 'end')) openFeelPrompt(ds, 'end');
 }
 
 // withLogger (v60, the workout screen): the one-exercise logger goes on top

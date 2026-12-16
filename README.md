@@ -27,6 +27,9 @@ The app opens here. It shows today's workout (or, on a rest day, the next one), 
 
 The Calendar's **Plan settings** button goes to the same place.
 
+### Quick check-ins
+**Start workout** first asks **How do you feel?** (Strong / Normal / Weak). Logging your last set asks **How did this workout go?** (Great / Average / Poor). Tap one, or **Skip**. You can change either answer, or add a note, under **Before workout** / **After workout** on the workout screen (tap the same answer again to clear it).
+
 ### Logging a workout
 Tap **Start workout** on Today (or a workout in the Calendar). You get one exercise at a time:
 - The weight and reps start where you left off last time. Use the big **−** / **+** buttons (or tap a number to type it).

@@ -87,9 +87,12 @@ ok(ciHTML.indexOf('After workout') > ciHTML.indexOf('sheet-header'));
 eq(ci.memory.get('caprica_workout_v2'),untouchedCI);
 eq(ci.run("renderWorkoutCheckIn('2026-10-05','start')"),'');
 ok(!ci.run("renderDay('2026-10-03',false)").includes('optional check-in'));
-const ciHandler=ciHTML.match(/onchange="(saveWorkoutCheckIn[^\"]+)"/)[1];
-ci.run('(function(){'+ciHandler+'}).call({value:"Weak"})');
-eq(ci.run("workoutCheckIn('2026-10-02','start').energy"),'Weak');
+// v62: the start check-in is one tap (Strong / Normal / Weak) through checkInPick, by index.
+const ciHandler=ciHTML.match(/onclick="(checkInPick\('2026-10-02','start',2,false\))"/)[1];
+ci.run(ciHandler);
+eq(ci.run("workoutCheckIn('2026-10-02','start').rating"),'Weak');
+ci.run(ciHandler); eq(ci.run("workoutCheckIn('2026-10-02','start').rating"),'');   // tap again clears
+ci.run("saveWorkoutCheckIn('2026-10-02','start','energy','Weak')");
 for(const energy of ['Okay','Good','Strong']){
   ok(ci.run(`saveWorkoutCheckIn('2026-10-02','start','energy','${energy}')`));
   eq(ci.run("workoutCheckIn('2026-10-02','start').energy"),energy);
@@ -109,11 +112,10 @@ eq(ciReload.run("workoutCheckIn('2026-10-02','end')"),{energy:'Okay',feeling:'Ok
 const ciRendered=ciReload.run("renderDay('2026-10-02',true)");
 ok(ciRendered.includes('&lt;script&gt;test&lt;/script&gt;'));
 ok(!ciRendered.includes('<script>test</script>'));
-ok(ciRendered.includes('value="Strong" selected'));
-ok(ciRendered.includes('value="Sick" selected'));
-ok(ciRendered.includes('value="Okay" selected'));
+ok(ciRendered.includes('Earlier check-in: Energy: Strong · Feeling: Sick'));   // old answers still shown
+ok(ciRendered.includes('Earlier check-in: Energy: Okay · Feeling: Okay'));
 ciReload.run("saveWorkoutCheckIn('2026-10-02','start','energy','');saveWorkoutCheckIn('2026-10-02','start','feeling','');saveWorkoutCheckIn('2026-10-02','start','note','')");
-eq(ciReload.run("workoutCheckIn('2026-10-02','start')"),{energy:'',feeling:'',note:'',futureField:'keep'});
+eq(ciReload.run("workoutCheckIn('2026-10-02','start')"),{rating:'',energy:'',feeling:'',note:'',futureField:'keep'});
 const ciBefore=ciReload.memory.get('caprica_workout_v2');
 for(const args of ["'bad','start','energy','Good'","'2026-10-05','start','energy','Good'","'2026-10-02','middle','energy','Good'","'2026-10-02','start','energy','Fantastic'","'2026-10-02','start','feeling','maybe'","'2026-10-02','start','extra','bad'","'2026-10-02','start','note',null"]){
  eq(ciReload.run('saveWorkoutCheckIn('+args+')'),false);
@@ -132,25 +134,25 @@ eq(ciReload.run("saveWorkoutCheckIn('2026-10-01','start','energy','Good')"),fals
 // Feeling choices and compatibility with earlier sickness entries.
 const feeling=app('2026-10-02');
 const feelingMarkup=feeling.run("renderWorkoutCheckIn('2026-10-02','end')");
-ok(feelingMarkup.includes('How are you feeling?'));
+ok(feelingMarkup.includes('How did this workout go?'));
 ok(!feelingMarkup.includes('Feeling sick?'));
+for(const value of ['Great','Average','Poor']) ok(feelingMarkup.includes('>'+value+'</button>'));
 for(const value of ['Great','Okay','Bad','Sick']){
- ok(feelingMarkup.includes('value="'+value+'"'));
  feeling.run("saveWorkoutCheckIn('2026-10-02','end','feeling',"+JSON.stringify(value)+")");
  const fr=app('2026-10-02',JSON.parse(feeling.memory.get('caprica_workout_v2')));
  eq(fr.run("workoutCheckIn('2026-10-02','end').feeling"),value);
 }
 feeling.run("S().checkIns['2026-10-02']={start:{sick:'yes',future:42},end:{sick:'no'}};saveState()");
 const legacyFeeling=app('2026-10-02',JSON.parse(feeling.memory.get('caprica_workout_v2')));
-ok(legacyFeeling.run("renderWorkoutCheckIn('2026-10-02','start')").includes('value="Sick" selected'));
-ok(legacyFeeling.run("renderWorkoutCheckIn('2026-10-02','end')").includes('Previously recorded: not sick'));
+ok(legacyFeeling.run("renderWorkoutCheckIn('2026-10-02','start')").includes('Earlier check-in: Feeling: Sick'));
+ok(legacyFeeling.run("renderWorkoutCheckIn('2026-10-02','end')").includes('Earlier check-in: not sick'));
 eq(legacyFeeling.run("checkInFeeling(workoutCheckIn('2026-10-02','end'))"),'');
 legacyFeeling.run("saveWorkoutCheckIn('2026-10-02','start','feeling','');saveWorkoutCheckIn('2026-10-02','end','feeling','Great')");
 const newFeeling=app('2026-10-02',JSON.parse(legacyFeeling.memory.get('caprica_workout_v2')));
 eq(newFeeling.run("checkInFeeling(workoutCheckIn('2026-10-02','start'))"),'');
 eq(newFeeling.run("workoutCheckIn('2026-10-02','start')"),{sick:'yes',future:42,feeling:''});
 eq(newFeeling.run("checkInFeeling(workoutCheckIn('2026-10-02','end'))"),'Great');
-ok(!newFeeling.run("renderWorkoutCheckIn('2026-10-02','end')").includes('Previously recorded'));
+ok(!newFeeling.run("renderWorkoutCheckIn('2026-10-02','end')").includes('not sick'));
 
 // Read-only workout trends: exact exercise identity, recorded loads and units.
 const tr=app('2026-10-02');
@@ -1712,6 +1714,53 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   g4fs2.run("openExerciseModal('2026-10-06',3);setSwapScope('2026-10-06',3,'plan');swapExercise('2026-10-06',3,'Hip Thrust')");
   eq(g4fs2.run("slotChoice('Lower A',3)"),{exercise:'Hip Thrust'}); eq(g4fs2.run("getPlan('2026-10-06')[3].exercise"),'Hip Thrust');
   g4fs2.run("openExerciseModal('2026-10-05',1)"); eq(g4fs2.run("window._swapScope"),'day');   // each exercise starts on "Just this day"
+  // --- v62: Today lists every exercise; quick feeling check before and after ---
+  const fl=app('2026-10-05');                                                   // Mon, Upper A, nothing logged
+  fl.run("switchSection('today')"); let flh=fl.el('workout-container').innerHTML;
+  eq((flh.match(/class="td-lift[ "]/g)||[]).length,6);
+  for (const t of ['Tricep Pushdown (rope)','Face Pull','2 sets × 12-15','>175<small> lb</small>']) ok(flh.includes(t),t);
+  ok(flh.includes('onclick="openFeelPrompt(\'2026-10-05\',\'start\')"'));
+  const flBefore=fl.memory.get('caprica_workout_v2');
+  fl.run("openFeelPrompt('2026-10-05','start')");
+  let fm=fl.el('modal').innerHTML;
+  ok(fm.includes('How do you feel?')); for (const v of ['Strong','Normal','Weak']) ok(fm.includes('>'+v+'</button>'));
+  ok(fl.el('modal-overlay').classList.contains('show')); eq(fl.memory.get('caprica_workout_v2'),flBefore);   // asking saves nothing
+  fl.run("checkInPick('2026-10-05','start',9,true)"); eq(fl.run("workoutCheckIn('2026-10-05','start')"),{});   // bad index ignored
+  fl.run("checkInPick('2026-10-05','start',0,true)");
+  eq(fl.run("workoutCheckIn('2026-10-05','start').rating"),'Strong');
+  ok(!fl.el('modal-overlay').classList.contains('show')); eq(fl.run("viewState.section"),'workout'); eq(fl.run("viewState.dayAnchor"),'2026-10-05');
+  fl.run("switchSection('today')"); ok(fl.el('workout-container').innerHTML.includes('onclick="goToDay(\'2026-10-05\')"'));   // answered: straight in
+  eq(fl.run("saveWorkoutCheckIn('2026-10-05','start','rating','Great')"),false);  // each question has its own answers
+  eq(fl.run("saveWorkoutCheckIn('2026-10-05','end','rating','Strong')"),false);
+  // Skip: straight to the workout, nothing saved, and not asked again this session.
+  const fk=app('2026-10-05'); fk.run("openFeelPrompt('2026-10-05','start');feelPromptSkip('2026-10-05','start')");
+  eq(fk.run("workoutCheckIn('2026-10-05','start')"),{}); eq(fk.run("viewState.dayAnchor"),'2026-10-05');
+  fk.run("switchSection('today')"); ok(!fk.el('workout-container').innerHTML.includes('openFeelPrompt'));
+  // A workout already under way goes straight back in, answered or not.
+  const fg=app('2026-10-05'); fg.run("logSet('2026-10-05',0,0,'',8);switchSection('today')");
+  ok(fg.el('workout-container').innerHTML.includes('Continue workout')); ok(!fg.el('workout-container').innerHTML.includes('openFeelPrompt'));
+  // Never for a future or rest day.
+  fk.el('modal').innerHTML=''; fk.run("openFeelPrompt('2026-10-06','start');openFeelPrompt('2026-10-04','start')"); eq(fk.el('modal').innerHTML,'');
+  // After: the last set of today's workout asks how it went; answered once, never again.
+  const fe=app('2026-10-05'); fe.run("goToDay('2026-10-05')");
+  fe.run("const pl=getPlan('2026-10-05');pl.forEach((e,i)=>{for(let s=0;s<e.sets;s++) if(!(i===pl.length-1&&s===e.sets-1)) logSet('2026-10-05',i,s,'',8)});logPos={ds:'2026-10-05',i:pl.length-1};logDraft=null;render()");
+  ok(!fe.el('modal-overlay').classList.contains('show'));
+  fe.run("logDone()"); ok(fe.el('modal-overlay').classList.contains('show'));
+  fm=fe.el('modal').innerHTML; ok(fm.includes('How did this workout go?')); for (const v of ['Great','Average','Poor']) ok(fm.includes('>'+v+'</button>'));
+  fe.run("checkInPick('2026-10-05','end',1,true)"); eq(fe.run("workoutCheckIn('2026-10-05','end').rating"),'Average');
+  ok(!fe.el('modal-overlay').classList.contains('show'));
+  ok(fe.run("trendCheckInSummary('2026-10-05','end')").startsWith('Average'));
+  fe.run("logMove(1)"); ok(!fe.el('modal-overlay').classList.contains('show'));   // already answered
+  // "Workout finished" asks if it wasn't answered; a past day never pops up.
+  const ff=app('2026-10-05'); ff.run("goToDay('2026-10-05');const pl=getPlan('2026-10-05');pl.forEach((e,i)=>{for(let s=0;s<e.sets;s++) logSet('2026-10-05',i,s,'',8)});logPos={ds:'2026-10-05',i:pl.length-1};render()");
+  ok(ff.el('workout-container').innerHTML.includes('Workout finished'));
+  ff.run("logMove(1)"); ok(ff.el('modal').innerHTML.includes('How did this workout go?'));
+  ff.run("feelPromptSkip('2026-10-05','end')"); eq(ff.run("workoutCheckIn('2026-10-05','end')"),{});
+  ff.run("logGo('2026-10-05',5);logMove(1)"); ok(!ff.el('modal-overlay').classList.contains('show'));   // skipped: not asked again
+  const fp=app('2026-10-07'); fp.run("setDayType('2026-10-05','Upper A');goToDay('2026-10-05');const pl=getPlan('2026-10-05');pl.forEach((e,i)=>{for(let s=0;s<e.sets;s++) if(!(i===pl.length-1&&s===e.sets-1)) logSet('2026-10-05',i,s,'',8)});logPos={ds:'2026-10-05',i:pl.length-1};logDraft=null;render();logDone()");
+  ok(!fp.el('modal-overlay').classList.contains('show'));
+  // The day screen's check-in shows the answer and its buttons.
+  const fd=fe.run("renderWorkoutCheckIn('2026-10-05','end')"); ok(fd.includes('After workout · Average')); ok(/class="on" aria-pressed="true"[^>]*>Average</.test(fd)); eq((fd.match(/aria-pressed="true"/g)||[]).length,1);
   // Timed exercises count seconds in fives.
   const pk=app('2026-09-23'); pk.run("setDayType('2026-09-24','Lower A');S().dayPlans['2026-09-24']=[{muscle:'Core',exercise:'Plank',sets:2,range:'20-45 sec',top:45}];goToDay('2026-09-24')");
   ok(pk.el('workout-container').innerHTML.includes('<span>SEC</span>')); pk.run("logStep('reps',1)");
@@ -1728,5 +1777,5 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
 
 
   finished=true;
-  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list the v60 logger and v61 plan settings.');
+  console.log(checks+' assertions passed: scheduling, history, travel, ramp, progression, storage, migration, rendering, food, any-day food, meal categories, goals, recipe portions, saved-meal editing, saved-meal import, Claude inbox, sync-merge, navigation, admin tab, meal editor, food search, public-site rules, photo function, photo flow, back button, calories burned and the v59 Today/tabs/week list the v60 logger, v61 plan settings and v62 check-ins.');
 })().catch(e=>{console.error(e);process.exit(1);});

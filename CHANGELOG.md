@@ -6,6 +6,17 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-15 — v62: Every exercise on Today, and one-tap check-ins
+
+William's requests.
+
+- **Today lists every exercise** (it showed the first three): number, name, sets × target, and the weight to use; done ones fade.
+- **Start workout asks "How do you feel?"** — Strong / Normal / Weak, or Skip — then opens the workout. Only for today's workout before anything is logged, and not again once answered or skipped (the skip is remembered until the app is reopened, never saved).
+- **Logging the final set asks "How did this workout go?"** — Great / Average / Poor, or Skip. "Workout finished" asks too if it wasn't answered. Today only; back-filling an old day never pops up.
+- **The check-in is now these one-tap answers** (William chose to replace the Energy / Feeling dropdowns), saved as `checkIns[date].start|end.rating` beside the note. Older Energy / Feeling / sick answers are kept untouched and shown as "Earlier check-in: …"; Trends lists the new answer first.
+
+Validation: syntax and 1,320 assertions passed (the v55 check-in UI tests were rewritten deliberately for the buttons; their storage checks still run). 18 deliberate mutations: 17 caught; the survivor removes a redundant index guard whose input the save check also refuses. The v60 and v61 mutation sets still pass. Browser check on localhost (no sync code): Start → Normal saved and opened the workout; final set → Great saved; no overflow at 320 or 375px; no console errors.
+
 ## 2026-12-15 — v61: New programme, and plan settings you control
 
 Revamp gate 4 of 4, approved by William: fat loss while keeping strength, 3–5 days, ~1 hour, now using the rack's cable attachment and the heavier dumbbells.
