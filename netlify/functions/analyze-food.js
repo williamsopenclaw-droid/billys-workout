@@ -1,5 +1,6 @@
 // netlify/functions/analyze-food.js
 // v40 (Gate 3) — meal photo -> itemised macro ESTIMATE via Netlify AI Gateway
+// v64: also a typed meal description with no photo (food search's ✨ Estimate)
 // (OpenAI-compatible chat/completions). Plain ES module, no SDK, no package.json.
 //
 // The app shows the result in the meal editor for the user to check and edit;
@@ -155,10 +156,18 @@ export default async (req) => {
   // 2. What they sent.
   let body;
   try { body = await req.json(); } catch (e) { return fail(400, 'bad_request', 'The photo didn\'t arrive intact. Try again.'); }
-  const photo = parsePhoto(body && body.photoBase64);
-  if (!photo) return fail(400, 'bad_request', 'That file isn\'t a supported photo (JPEG, PNG or WebP).');
-  if (photo.bytes > MAX_PHOTO_BYTES) return fail(413, 'too_large', 'That photo is too large. Try a smaller one.');
-  const description = text(body.description, 500);
+  // v64: a typed description with no photo is allowed ("chicken carbonara and
+  // spaghetti"): the food search's ✨ Estimate. Same auth, same output shape.
+  const description = text(body && body.description, 500);
+  const textOnly = !(body && body.photoBase64);
+  let photo = null;
+  if (textOnly){
+    if (description.length < 3) return fail(400, 'bad_request', 'Describe the meal (3 letters or more).');
+  } else {
+    photo = parsePhoto(body.photoBase64);
+    if (!photo) return fail(400, 'bad_request', 'That file isn\'t a supported photo (JPEG, PNG or WebP).');
+    if (photo.bytes > MAX_PHOTO_BYTES) return fail(413, 'too_large', 'That photo is too large. Try a smaller one.');
+  }
 
   // 3. The model.
   const apiKey = env('OPENAI_API_KEY');
@@ -178,7 +187,18 @@ export default async (req) => {
         model,
         temperature: 0.2,
         max_tokens: 1500,
-        messages: [
+        messages: textOnly ? [
+          { role: 'system', content:
+            'You are a careful nutrition estimator. Given a written description of a meal (no photo), ' +
+            'list each distinct food or drink as an item with estimated grams, kcal, protein, carbs and fat. ' +
+            'Use amounts and brands the user gives; otherwise assume one typical single serving as served in ' +
+            'a Canadian home or casual restaurant, and say so in `assumptions`. Do not count a component twice ' +
+            '(e.g. "carbonara and spaghetti" is one pasta dish, not pasta plus a second pasta). Bias slightly ' +
+            'high for cooking oils, butter and sauces. Do not invent foods that were not described. ' +
+            'Put what you could not determine in `warnings`. Use notes "" when there is nothing to add.'
+          },
+          { role: 'user', content: description }
+        ] : [
           { role: 'system', content:
             'You are a careful nutrition estimator. Given a meal photo and optional context, ' +
             'list each distinct food or drink as an item with estimated grams, kcal, protein, carbs and fat. ' +
@@ -215,7 +235,7 @@ export default async (req) => {
     return fail(502, 'bad_output', 'The AI answer was unreadable. Try again, or enter the meal by hand.');
   }
   const result = sanitizeAnalysis(parsed);
-  if (!result.items.length) return fail(422, 'no_items', 'No food was recognised in that photo.');
+  if (!result.items.length) return fail(422, 'no_items', textOnly ? 'No food was recognised in that description.' : 'No food was recognised in that photo.');
   return ok(Object.assign(result, { model }));
 };
 

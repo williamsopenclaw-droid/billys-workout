@@ -383,6 +383,8 @@ body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sa
 .food-ai-banner{font-size:12px;color:var(--accent);line-height:1.4}
 .food-ai-notes{margin:0;padding-left:18px;font-size:11px;color:var(--muted);line-height:1.4}
 .food-ai-error{font-size:12px;color:var(--red);line-height:1.4}
+.fs-est{border:1px dashed var(--accent);margin-bottom:10px}
+.fs-est .fs-name{color:var(--accent)}
 .food-ai-tag{grid-column:1/-1;font-size:11px;color:var(--accent);line-height:1.3}
 /* v50: search-first meal editor */
 .meal-top{display:flex;gap:8px;margin-bottom:10px}
@@ -577,6 +579,11 @@ body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sa
 .lg-step input:focus{outline:2px solid var(--accent);border-radius:12px}
 .lg-step span{font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--muted)}
 .lg-done{display:block;width:100%;height:68px;margin-top:6px;border:none;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
+.lg-awake{display:block;margin-top:2px;font-size:12px;color:var(--muted);letter-spacing:0;text-transform:none}
+.lg-awake:empty{display:none}
+.lg-sets{display:flex;gap:8px;margin-top:12px}
+.lg-sets button{flex:1;min-height:44px;border:1px solid var(--border,#2a2f36);border-radius:14px;background:var(--card);color:var(--text);font:600 15px Barlow,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.lg-sets button.off{opacity:.45}
 .lg-up{display:block;width:100%;margin-top:10px;padding:12px;border:1px solid var(--accent);border-radius:14px;background:transparent;color:var(--accent);font:600 14px Barlow,system-ui,sans-serif;cursor:pointer}
 .lg-how{margin-top:12px;font-size:14px;color:var(--muted)}
 .lg-how summary{cursor:pointer;padding:8px 0;font-weight:600}
@@ -1144,7 +1151,7 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v63';
+const APP_VERSION = 'v64';
 // v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
 const SECTIONS = ['today', 'workout', 'food', 'admin'];
 // calView: the Calendar tab's week list or month grid (per device, like the tab).
@@ -1752,6 +1759,7 @@ function render(){
 
   if (viewState.section !== 'workout' || viewState.mode !== 'day') window.scrollTo(0, y);
   updateScrollTodayBtn();
+  awakeAfterRender();
 }
 
 // ------------------------------------------
@@ -2184,7 +2192,8 @@ function renderLogger(ds){
   const editing = setHasReps(sess, d.s) && !d.review;
   const range = (prog && prog.range) || ex.range || '';
   let h = '<div class="lg" id="logger">';
-  h += '<div class="lg-top"><span>' + esc(typeLabel(getDayType(ds))) + ' · ' + (i + 1) + ' of ' + plan.length + '</span>';
+  h += '<div class="lg-top"><span>' + esc(typeLabel(getDayType(ds))) + ' · ' + (i + 1) + ' of ' + plan.length
+    + '<span class="lg-awake" id="lg-awake">' + (awakeLock ? '☀ Screen stays on' : '') + '</span></span>';
   if (restTimer){
     const left = Math.max(0, Math.ceil((restTimer.endsAt - Date.now()) / 1000));
     h += '<span class="lg-rest"><b id="rest-left">' + fmtRest(left) + '</b><i> rest</i>'
@@ -2224,6 +2233,10 @@ function renderLogger(ds){
   if (editing) label = 'Save set ' + (d.s + 1);
   else if (d.s < ex.sets - 1) label = 'Done · rest';
   else label = lastEx ? 'Done · finish' : 'Done · next exercise';
+  // v64: change the set count right here, for this day only (same as Exercise settings → Sets).
+  const lastLogged = setHasReps(sess, ex.sets - 1);
+  h += '<div class="lg-sets"><button onclick="logRemoveSet()"' + (ex.sets <= 1 || lastLogged ? ' class="off"' : '') + ' aria-label="Remove the last set">− Remove set</button>'
+    + '<button onclick="logAddSet()"' + (ex.sets >= 6 ? ' class="off"' : '') + ' aria-label="Add a set">＋ Add set</button></div>';
   if (allLogged && !editing) h += '<button class="lg-done" onclick="logMove(1)">' + (lastEx ? 'Workout finished' : 'Next exercise →') + '</button>';
   else h += '<button class="lg-done" onclick="logDone()">' + label + '</button>';
 
@@ -2393,6 +2406,42 @@ function logPickSet(ds, i, s){
   logDraft = Object.assign({}, base, { s, review: false, reps: setHasReps(sess, s) ? Number(sess.reps[s]) : base.reps });
   render();
 }
+// v64: + Add set / − Remove set in the logger. Changes this day's plan only
+// (editPlan pins the day), the same as Exercise settings → Sets; the saved
+// routine is untouched. A logged set is never removed from here.
+function logAddSet(){
+  const ds = viewState.dayAnchor, i = loggerIndex(ds);
+  const cur = (getPlan(ds) || [])[i];
+  if (!cur) return;
+  if (cur.sets >= 6){ toast('6 sets is the most for one exercise'); return; }
+  const ex = editPlan(ds)[i];
+  ex.sets += 1;
+  const sess = peekSession(ds, i);
+  if (sess && sess.done) sess.done = false;     // it has an open set again
+  const res = syncProgression(ds, i);            // a new empty set can't be "every set at the top"
+  logPos = { ds, i }; logDraft = null;
+  saveState();
+  render();
+  toast(res && res.dir === 'down' ? '↩ Set ' + ex.sets + ' added · ' + res.exercise + ' back to ' + res.to : 'Set ' + ex.sets + ' added');
+}
+function logRemoveSet(){
+  const ds = viewState.dayAnchor, i = loggerIndex(ds);
+  const cur = (getPlan(ds) || [])[i];
+  if (!cur) return;
+  if (cur.sets <= 1){ toast('Keep at least one set'); return; }
+  const last = cur.sets - 1;
+  if (setHasReps(peekSession(ds, i), last)){ toast('Set ' + (last + 1) + ' is logged — tap its dot to edit it'); return; }
+  const ex = editPlan(ds)[i];
+  ex.sets = last;
+  const sess = peekSession(ds, i);
+  if (sess && sess.reps && sess.reps.length > ex.sets) sess.reps.length = ex.sets;
+  if (sess && firstOpenSet(ds, i, ex) === -1 && loggedSetCount(ds, i, ex) > 0) sess.done = true;
+  syncProgression(ds, i);
+  logPos = { ds, i }; logDraft = null;
+  saveState();
+  render();
+  toast('Down to ' + ex.sets + ' set' + (ex.sets === 1 ? '' : 's'));
+}
 function logGo(ds, i){
   if (!(getPlan(ds) || [])[i]) return;
   logPos = { ds, i }; logDraft = null;
@@ -2434,6 +2483,61 @@ function restUpdate(){
     if (viewState.section === 'workout' && viewState.mode === 'day') render();
   }
 }
+
+// v64: keep the screen on while the logger is showing, until 10 minutes after
+// the last tap (each tap restarts the 10 minutes). Uses the Screen Wake Lock
+// API; phones without it just time out as before. The phone drops the lock
+// whenever the app is hidden, so it's asked for again on return. Session-only:
+// nothing here is saved or synced.
+const AWAKE_MS = 10 * 60 * 1000;
+let awakeLock = null, awakeAsking = false, awakeUntil = 0, awakeTimer = null;
+function loggerOnScreen(){ return viewState.section === 'workout' && viewState.mode === 'day' && !!(getPlan(viewState.dayAnchor) || []).length; }
+function awakeShow(){
+  const el = document.getElementById('lg-awake');
+  if (el) el.textContent = awakeLock ? '☀ Screen stays on' : '';
+}
+async function awakeOn(){
+  if (awakeLock || awakeAsking || !(navigator.wakeLock && navigator.wakeLock.request)) return;
+  if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') return;
+  awakeAsking = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!awakeUntil || Date.now() >= awakeUntil){ try { lock.release(); } catch (e) {} }   // the window closed while we asked
+    else {
+      awakeLock = lock;
+      if (lock.addEventListener) lock.addEventListener('release', () => { if (awakeLock === lock){ awakeLock = null; awakeShow(); } });
+    }
+  } catch (e) { awakeLock = null; }   // refused (battery saver, unsupported): the normal timeout applies
+  awakeAsking = false;
+  awakeShow();
+}
+function awakeOff(){
+  clearTimeout(awakeTimer); awakeTimer = null; awakeUntil = 0;
+  const lock = awakeLock; awakeLock = null;
+  if (lock){ try { lock.release(); } catch (e) {} }
+  awakeShow();
+}
+function awakeExpire(){
+  if (Date.now() >= awakeUntil) awakeOff();
+  else awakeTimer = setTimeout(awakeExpire, awakeUntil - Date.now());
+}
+// Any tap or typing: restart the 10 minutes if the logger is up, else let go.
+function awakeNudge(){
+  if (!loggerOnScreen()){ if (awakeUntil || awakeLock) awakeOff(); return; }
+  awakeUntil = Date.now() + AWAKE_MS;
+  clearTimeout(awakeTimer); awakeTimer = setTimeout(awakeExpire, AWAKE_MS);
+  awakeOn();
+}
+// After any redraw (including the back button): left the logger → let go.
+function awakeAfterRender(){
+  if ((awakeUntil || awakeLock) && !loggerOnScreen()) awakeOff();
+  else awakeShow();
+}
+document.addEventListener('click', awakeNudge);
+document.addEventListener('input', awakeNudge);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && awakeUntil && Date.now() < awakeUntil && loggerOnScreen()) awakeOn();
+});
 
 // Optional per-workout check-ins. Separate from exercise completion and UI state.
 const CHECKIN_ENERGY = ['Weak','Okay','Good','Strong'];
@@ -4326,6 +4430,7 @@ function renderMealEditor(){
   h += '<div class="meal-add-row"><button class="btn btn-secondary" data-act="meal-add-item">✏️ Add manually</button>'
     + (saved ? '' : '<button class="btn btn-secondary" data-act="meal-photo-open">📷 Photo</button>') + '</div>';
   if (!saved && (d.aiOpen || d.ai)) h += renderAiBox(d);
+  h += renderEstBox(d);
   const items = d.items || [];
   h += '<div class="meal-items">' + (items.length ? items.map((it, i) => mealItemCard(it, i, d.editing === i)).join('')
                                                 : '<div class="fs-empty">Search for a food to add it, or add one manually.</div>') + '</div>';
@@ -4355,7 +4460,7 @@ function mealTotalHtml(d){
   const t = mealMacros({ items });
   return '<b>This meal: ' + Math.round(t.kcal) + ' kcal</b> · ' + foodRound1(t.proteinG) + 'g P · ' + foodRound1(t.carbsG) + 'g C · ' + foodRound1(t.fatG) + 'g F';
 }
-const ITEM_SOURCE_LABEL = { cnf: 'Health Canada', off: 'Open Food Facts', mine: 'Your foods' };
+const ITEM_SOURCE_LABEL = { cnf: 'Health Canada', off: 'Open Food Facts', mine: 'Your foods', est: 'Rough estimate · calories only' };
 function mealItemCard(it, i, editing){
   if (editing){
     const field = (k, label) => '<label class="mic-field"><span>' + label + '</span><input class="form-input" type="number" inputmode="decimal" step="any" data-input="item-' + k
@@ -4364,6 +4469,7 @@ function mealItemCard(it, i, editing){
       + '<label class="mic-field mic-wide"><span>Name</span><input class="form-input" data-input="item-name" data-index="' + i + '" placeholder="e.g. Apple" value="' + esc(it.name || '') + '"></label>'
       + '<div class="mic-grid">' + field('kcal', 'Calories') + field('proteinG', 'Protein (g)') + field('carbsG', 'Carbs (g)') + field('fatG', 'Fat (g)') + field('grams', 'Weight (g)') + '</div>'
       + (it.source === 'ai' ? '<div class="food-ai-tag">AI estimate · ' + esc(it.confidence || 'low') + ' confidence' + (it.notes ? ' · ' + esc(it.notes) : '') + '</div>' : '')
+      + (it.source === 'est' ? '<div class="food-ai-tag">Rough estimate from a typical serving · calories only — add protein, carbs and fat if you know them</div>' : '')
       + '<div class="admin-actions"><button class="btn btn-primary" data-act="item-done">Done</button>'
       + '<button class="btn btn-secondary" data-act="meal-remove-item" data-index="' + i + '">Remove</button></div></div>';
   }
@@ -4597,6 +4703,9 @@ function fsResultsHtml(d){
   const row = (src, i, title, meta, warn) => '<button class="fs-row" data-act="fs-pick" data-src="' + src + '" data-i="' + i + '">'
     + '<span class="fs-name">' + esc(title) + '</span><span class="fs-meta">' + esc(meta) + (warn ? ' · <span class="fs-warn">⚠️ check label</span>' : '') + '</span></button>';
   let h = '';
+  const est = fsEstimateText(s);
+  if (est) h += '<button class="fs-row fs-est" data-act="fs-estimate"><span class="fs-name">✨ Estimate “' + esc(est) + '”</span>'
+    + '<span class="fs-meta">Can\'t find it? Get a calorie guess for the whole dish</span></button>';
   h += '<div class="fs-group"><h4>Your foods</h4>';
   h += s.mine.length ? s.mine.map((f, i) => row('mine', i, f.name, (f.grams ? f.grams + ' g · ' : '') + fsFmt(f) + (f.when !== '0000' ? ' · ' + fmtShort(f.when) : ''))).join('')
                      : '<div class="fs-empty">' + (s.q.trim() ? 'Nothing you\'ve logged matches.' : 'Foods you log will show up here.') + '</div>';
@@ -4721,6 +4830,153 @@ function fsAdd(d){
   toast('Added ' + r.item.name);
 }
 
+// ---- ✨ Estimate a typed meal (v64) ----
+// For dishes no database has ("chicken carbonara and spaghetti"). The words go
+// to the same AI as the photo estimate (/api/analyze-food, text only). If that
+// can't run — offline, no Sync, server not set up, any error — a built-in table
+// of typical servings gives a calories-only guess instead. Either way the
+// result only fills the open editor as editable rows; nothing saves until Save.
+const ROUGH_DISHES = {
+  'chicken carbonara': 950, 'carbonara': 850, 'spaghetti bolognese': 700, 'spaghetti and meatballs': 850, 'lasagna': 600, 'lasagne': 600,
+  'fettuccine alfredo': 1000, 'chicken alfredo': 1100, 'mac and cheese': 600, 'macaroni and cheese': 600, 'pad thai': 750, 'chicken pad thai': 800,
+  'butter chicken': 600, 'chicken curry': 550, 'chicken tikka masala': 600, 'fried rice': 550, 'chicken fried rice': 650, 'stir fry': 450,
+  'chicken stir fry': 500, 'beef stir fry': 550, 'burger': 550, 'cheeseburger': 650, 'bacon cheeseburger': 800, 'hamburger': 550,
+  'chicken burger': 550, 'veggie burger': 450, 'slice of pizza': 285, 'pizza': 285, 'pepperoni pizza': 310, 'hot dog': 300,
+  'chicken wings': 700, 'wings': 700, 'fish and chips': 950, 'poutine': 750, 'nachos': 900, 'chili': 400, 'beef stew': 450,
+  "shepherd's pie": 550, 'shepherds pie': 550, 'chicken pot pie': 700, 'pot pie': 700, 'caesar salad': 450, 'chicken caesar salad': 550,
+  'chicken caesar': 550, 'garden salad': 150, 'club sandwich': 650, 'blt': 450, 'grilled cheese': 450, 'sandwich': 450, 'sub': 550,
+  'wrap': 500, 'chicken wrap': 550, 'burrito': 800, 'chicken burrito': 800, 'beef burrito': 850, 'burrito bowl': 700, 'taco': 200,
+  'tacos': 200, 'quesadilla': 650, 'chicken quesadilla': 700, 'enchiladas': 650, 'sushi roll': 300, 'california roll': 260, 'ramen': 550,
+  'pho': 450, 'chicken noodle soup': 200, 'soup': 250, 'steak dinner': 900, 'roast dinner': 800, 'turkey dinner': 800, 'chicken parm': 900,
+  'chicken parmesan': 900, 'schnitzel': 700, 'perogies': 400, 'pierogi': 400, 'pancakes': 450, 'waffles': 450, 'french toast': 450,
+  'omelette': 350, 'omelet': 350, 'breakfast sandwich': 450, 'bacon and eggs': 400, 'eggs benedict': 700, 'oatmeal': 250, 'smoothie': 350,
+  'protein shake': 200, 'cereal': 250, 'bagel with cream cheese': 400, 'muffin': 400, 'donut': 270, 'doughnut': 270, 'cookie': 200,
+  'brownie': 250, 'ice cream': 270, 'cheesecake': 450, 'apple pie': 400, 'chocolate bar': 230, 'bag of chips': 300, 'french fries': 400,
+  'fries': 400, 'onion rings': 450, 'mashed potatoes': 240, 'baked potato': 300, 'garlic bread': 200, 'white rice': 210, 'brown rice': 215,
+};
+// Parts, for dishes not in the list: [kcal, kind]. A carb that a dish already
+// includes ("carbonara and spaghetti") isn't counted again.
+const ROUGH_PARTS = {
+  'chicken breast': [230, 'p'], 'chicken thigh': [250, 'p'], 'chicken': [250, 'p'], 'fried chicken': [450, 'p'], 'steak': [550, 'p'],
+  'beef': [400, 'p'], 'ground beef': [350, 'p'], 'pork chop': [350, 'p'], 'pork': [350, 'p'], 'bacon': [130, 'p'], 'ham': [150, 'p'],
+  'sausage': [300, 'p'], 'turkey': [220, 'p'], 'salmon': [350, 'p'], 'fish': [250, 'p'], 'tuna': [180, 'p'], 'shrimp': [150, 'p'],
+  'meatballs': [350, 'p'], 'tofu': [180, 'p'], 'eggs': [150, 'p'], 'egg': [75, 'p'], 'lamb': [450, 'p'], 'ribs': [700, 'p'], 'pulled pork': [400, 'p'],
+  'spaghetti': [330, 'c'], 'pasta': [330, 'c'], 'noodles': [330, 'c'], 'linguine': [330, 'c'], 'fettuccine': [330, 'c'], 'penne': [330, 'c'],
+  'macaroni': [330, 'c'], 'rice': [210, 'c'], 'potatoes': [200, 'c'], 'potato': [160, 'c'], 'bread': [160, 'c'], 'toast': [160, 'c'],
+  'bun': [150, 'c'], 'tortilla': [200, 'c'], 'naan': [260, 'c'], 'quinoa': [220, 'c'], 'couscous': [175, 'c'],
+  'alfredo': [450, 's'], 'cream sauce': [400, 's'], 'cheese sauce': [300, 's'], 'pesto': [250, 's'], 'tomato sauce': [90, 's'],
+  'marinara': [90, 's'], 'bolognese': [300, 's'], 'meat sauce': [300, 's'], 'gravy': [100, 's'], 'bbq sauce': [70, 's'],
+  'teriyaki': [90, 's'], 'curry': [250, 's'], 'butter': [100, 's'], 'ranch': [140, 's'], 'mayo': [100, 's'], 'cheese': [110, 's'],
+  'vegetables': [80, 'v'], 'veggies': [80, 'v'], 'broccoli': [50, 'v'], 'salad': [150, 'v'], 'corn': [90, 'v'], 'peas': [70, 'v'],
+  'green beans': [40, 'v'], 'carrots': [50, 'v'], 'beans': [220, 'v'], 'avocado': [240, 'v'], 'guacamole': [230, 'v'],
+  'apple': [95, 'f'], 'banana': [105, 'f'], 'orange': [60, 'f'], 'berries': [70, 'f'], 'grapes': [100, 'f'],
+  'beer': [150, 'd'], 'glass of wine': [125, 'd'], 'wine': [125, 'd'], 'pop': [150, 'd'], 'soda': [150, 'd'], 'coke': [140, 'd'],
+  'orange juice': [110, 'd'], 'juice': [110, 'd'], 'milk': [120, 'd'], 'latte': [190, 'd'], 'black coffee': [5, 'd'], 'coffee': [5, 'd'],
+  'double double': [230, 'd'], 'iced capp': [360, 'd'], 'energy drink': [110, 'd'],
+};
+const ROUGH_HAS_CARB = /carbonara|alfredo|bolognese|meat sauce|pesto|marinara|lasagn|spaghetti|fettuccine|pad thai|ramen|pho|fried rice|burrito bowl|sushi|california roll|fish and chips|poutine|burger|hot dog|sandwich|wrap|sub\b|mac and cheese|macaroni and cheese|chicken parm/;
+const ROUGH_FILLER = /\b(a|an|the|of|some|my|and|with|plus|on|in|for|plate|plates|bowl|bowls|serving|servings|side|sides|slice|slices|piece|pieces|cup|cups|glass|glasses|can|cans|bottle|order|portion|helping|small|little|light|medium|regular|large|big|huge|double|extra|xl|half|couple|few|one|two|three|four|five|six|grilled|baked|roasted|fried|pan|steamed|boiled|homemade|leftover|leftovers|fresh|x|\d+(?:\.\d+)?)\b/g;
+const ROUGH_SIZES = { small: 0.7, little: 0.7, light: 0.8, large: 1.4, big: 1.4, huge: 1.8, 'extra large': 1.7, xl: 1.7 };
+const ROUGH_COUNTS = { half: 0.5, two: 2, three: 3, four: 4, five: 5, six: 6, couple: 2, few: 3 };
+function roughMultiplier(words){
+  let m = 1;
+  const n = words.match(/(?:^|\s)(\d+(?:\.\d+)?)(?:\s|x|$)/);
+  if (n) m *= Math.min(10, parseFloat(n[1]) || 1);
+  else for (const w in ROUGH_COUNTS) if (new RegExp('(^|\\s)' + w + '(\\s|$)').test(words)){ m *= ROUGH_COUNTS[w]; break; }
+  for (const w of Object.keys(ROUGH_SIZES).sort((a, b) => b.length - a.length))
+    if (new RegExp('(^|\\s)' + w + '(\\s|$)').test(words)){ m *= ROUGH_SIZES[w]; break; }
+  return m;
+}
+// Longest names first, whole words only, each word used once.
+function roughFind(text, names){
+  const found = [];
+  let rest = ' ' + text + ' ';
+  for (const k of names){
+    const re = new RegExp('([^a-z\'])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[^a-z])');
+    const m = rest.match(re);
+    if (m){ found.push({ k, at: m.index }); rest = rest.slice(0, m.index + 1) + ' '.repeat(k.length) + rest.slice(m.index + 1 + k.length); }
+  }
+  return { found, rest };
+}
+const ROUGH_DISH_NAMES = Object.keys(ROUGH_DISHES).sort((a, b) => b.length - a.length);
+const ROUGH_PART_NAMES = Object.keys(ROUGH_PARTS).sort((a, b) => b.length - a.length);
+// → { items: [{name, kcal}], unknown: 'leftover words' }. Calories only.
+function roughEstimate(input){
+  const text = String(input || '').toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z0-9'.\s]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!text) return { items: [], unknown: '' };
+  const items = [];
+  const before = at => (' ' + text + ' ').slice(Math.max(0, at - 24), at + 1).split(/\s(?:and|with|plus)\s/).pop();
+  const dishes = roughFind(text, ROUGH_DISH_NAMES);
+  for (const f of dishes.found){
+    const m = roughMultiplier(before(f.at));
+    items.push({ name: f.k, kcal: Math.round(ROUGH_DISHES[f.k] * m), m, at: f.at });
+  }
+  const hasCarb = dishes.found.some(f => ROUGH_HAS_CARB.test(f.k));
+  const parts = roughFind(dishes.rest.slice(1, -1), ROUGH_PART_NAMES);   // same positions as text
+  for (const f of parts.found){
+    const [kcal, kind] = ROUGH_PARTS[f.k];
+    if (kind === 'c' && hasCarb) continue;                                // already in the dish
+    if (kind === 'p' && dishes.found.some(d => d.k.includes(f.k))) continue;
+    const m = roughMultiplier(before(f.at));
+    items.push({ name: f.k, kcal: Math.round(kcal * m), m, at: f.at });
+  }
+  // A pasta sauce with no pasta named: assume the pasta.
+  if (!hasCarb && parts.found.some(f => /alfredo|pesto|marinara|bolognese|meat sauce|cream sauce/.test(f.k)) && !parts.found.some(f => ROUGH_PARTS[f.k][1] === 'c'))
+    items.push({ name: 'pasta (assumed)', kcal: 330, m: 1, at: Infinity });
+  const unknown = parts.rest.replace(ROUGH_FILLER, ' ').replace(/\s+/g, ' ').trim();
+  items.sort((a, b) => a.at - b.at);                 // in the order they were typed
+  return { items: items.map(({ name, kcal, m }) => ({ name, kcal, m })), unknown };
+}
+
+// Text for the ✨ Estimate row: what was typed, tidied, or '' when too short.
+function fsEstimateText(s){ const q = String((s && s.q) || '').replace(/\s+/g, ' ').trim(); return fsTokens(q).join(' ').length >= 3 ? q.slice(0, 200) : ''; }
+async function fsEstimate(d){
+  const s = d && d.search, q = fsEstimateText(s);
+  if (!q) return;
+  d.search = null;
+  d.est = { status: 'busy', q };
+  renderMealEditor();
+  let result = null, why = '';
+  if (!syncKey()) why = 'AI estimates need ☁️ Sync set up';
+  else if (navigator.onLine === false) why = '📴 Offline';
+  else {
+    try { result = await requestFoodAnalysis(null, q, 'text'); }
+    catch (e) { why = (e && e.message) || 'The AI estimate failed'; }
+  }
+  if (window._mealEditor !== d) return;            // editor closed or replaced meanwhile: drop it
+  if (result) applyAiResult(d, result, 'text');
+  else roughApply(d, q, why);
+  renderMealEditor();
+}
+function roughApply(d, q, why){
+  const r = roughEstimate(q);
+  const rows = r.items.length
+    ? r.items.map(it => ({ name: (it.m !== 1 ? (Math.round(it.m * 10) / 10) + ' × ' : '') + it.name, kcal: it.kcal }))
+    : [{ name: q, kcal: 500 }];                    // recognised nothing: an average meal, said plainly
+  const kept = (d.items || []).filter(it => !isBlankItem(it));
+  d.items = kept.concat(rows.map(x => ({ id: foodUid('i'), name: x.name.slice(0, 80), kcal: Math.min(5000, Math.max(0, x.kcal)), proteinG: 0, carbsG: 0, fatG: 0, grams: 0,
+    source: 'est', confidence: 'low', notes: 'Built-in rough estimate: calories only' })));
+  d.est = { status: 'done', kind: 'rough', q, count: rows.length, why: String(why || '').slice(0, 160),
+            notes: r.items.length ? (r.unknown ? ['Didn\'t recognise: ' + r.unknown.slice(0, 80)] : []) : ['Didn\'t recognise this, so it\'s an average meal (500 kcal).'] };
+}
+function renderEstBox(d){
+  const e = d.est;
+  if (!e) return '';
+  if (e.status === 'busy') return '<div class="food-ai-box"><div class="food-ai-status">⏳ Estimating “' + esc(e.q) + '”…</div></div>';
+  let h = '<div class="food-ai-box">';
+  if (e.kind === 'rough'){
+    h += '<div class="food-ai-banner">Rough estimate for “' + esc(e.q) + '” (typical serving, calories only). Edit the numbers if your portion was different — nothing is saved until you tap Save.</div>';
+    const notes = (e.why ? ['AI estimate unavailable: ' + e.why] : []).concat(e.notes || []);
+    if (notes.length) h += '<ul class="food-ai-notes">' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>';
+  } else {
+    h += '<div class="food-ai-banner">✨ AI estimate for “' + esc(e.q) + '” added below (' + e.count + ' item' + (e.count === 1 ? '' : 's') + '). '
+      + 'Check every number — nothing is saved until you tap Save.</div>';
+    const notes = (e.warnings || []).map(w => '⚠️ ' + w).concat((e.assumptions || []).map(a => 'Assumed: ' + a));
+    if (notes.length) h += '<ul class="food-ai-notes">' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>';
+  }
+  return h + '</div>';
+}
+
 // ---- AI photo estimate (v40, Gate 3) ----
 // Photo -> /api/analyze-food -> items loaded into the OPEN meal editor as
 // editable rows. Nothing is saved until the user taps Save; an AI guess is
@@ -4787,7 +5043,8 @@ async function compressPhoto(file){
   throw new Error('That photo is too large.');
 }
 
-async function requestFoodAnalysis(photoDataUrl, description){
+async function requestFoodAnalysis(photoDataUrl, description, kind){
+  const what = kind === 'text' ? 'The estimate' : 'Photo analysis';
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS) : null;
   let r, body = null;
@@ -4795,22 +5052,22 @@ async function requestFoodAnalysis(photoDataUrl, description){
     r = await fetch('/api/analyze-food', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Sync-Key': syncKey() },
-      body: JSON.stringify({ photoBase64: photoDataUrl, description: (description || '').slice(0, 500) }),
+      body: JSON.stringify(Object.assign(kind === 'text' ? {} : { photoBase64: photoDataUrl }, { description: (description || '').slice(0, 500) })),
       signal: ctrl ? ctrl.signal : undefined,
     });
   } catch (e) {
-    throw new Error(e && e.name === 'AbortError' ? 'Photo analysis took too long. Try again.' : 'Couldn\'t reach the server. Check your connection.');
+    throw new Error(e && e.name === 'AbortError' ? what + ' took too long. Try again.' : 'Couldn\'t reach the server. Check your connection.');
   } finally { if (timer) clearTimeout(timer); }
   try { body = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error((body && typeof body.message === 'string' && body.message.slice(0, 200)) || 'Photo analysis failed (' + r.status + ').');
-  if (!body || !Array.isArray(body.items) || !body.items.length) throw new Error('No food was recognised in that photo.');
+  if (!r.ok) throw new Error((body && typeof body.message === 'string' && body.message.slice(0, 200)) || what + ' failed (' + r.status + ').');
+  if (!body || !Array.isArray(body.items) || !body.items.length) throw new Error(kind === 'text' ? 'No food was recognised in that description.' : 'No food was recognised in that photo.');
   return body;
 }
 
 // Load a result into the editor as ordinary editable rows. Re-validated here
 // too: the client never trusts the response shape any more than the server
 // trusts the model's.
-function applyAiResult(d, result){
+function applyAiResult(d, result, kind){
   const clampNum = (v, max) => { const n = Number(v); return (isFinite(n) && n >= 0) ? Math.round(Math.min(n, max) * 10) / 10 : 0; };
   const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const rows = (result.items || []).slice(0, 25).map(i => ({
@@ -4825,6 +5082,7 @@ function applyAiResult(d, result){
   d.items = kept.concat(rows);
   d.aiUsed = true;
   const list = v => (Array.isArray(v) ? v : []).map(s => str(s, 200)).filter(Boolean).slice(0, 8);
+  if (kind === 'text'){ d.est = { status: 'done', kind: 'ai', q: (d.est && d.est.q) || '', count: rows.length, warnings: list(result.warnings), assumptions: list(result.assumptions) }; return; }
   d.ai = { status: 'done', desc: (d.ai && d.ai.desc) || '', count: rows.length,
            warnings: list(result.warnings), assumptions: list(result.assumptions) };
 }
@@ -5035,6 +5293,7 @@ function handleFoodClick(e){
     case 'fs-open': openFoodSearch(); break;
     case 'fs-close': if (window._mealEditor){ window._mealEditor.search = null; renderMealEditor(); } break;
     case 'fs-pick': if (window._mealEditor && window._mealEditor.search) fsPick(window._mealEditor, el.dataset.src, +el.dataset.i); break;
+    case 'fs-estimate': if (window._mealEditor && window._mealEditor.search) fsEstimate(window._mealEditor); break;
     case 'fs-back': if (window._mealEditor && window._mealEditor.search){ window._mealEditor.search.pick = null; renderMealEditor(); } break;
     case 'fs-serv':
       if (window._mealEditor && window._mealEditor.search && window._mealEditor.search.pick){

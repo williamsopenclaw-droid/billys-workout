@@ -1277,6 +1277,22 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   r=await call({ai:new Error('socket hang up')}); eq([r.status,r.json.error],[502,'upstream']);
   ok(!r.logs.join(' ').includes(KEY));
   eq((await fn(new Request('http://x/api/analyze-food'))).status,405);
+  // v64: a typed description with no photo ("✨ Estimate"): same auth, text-only prompt.
+  r=await call({key:null,body:{description:'chicken carbonara and spaghetti'}}); eq([r.status,r.calls.length],[401,0]);
+  r=await call({body:{description:'chicken carbonara and spaghetti'}});
+  eq(r.status,200); eq(r.json.items[0].name,'Egg');
+  const txtCall=JSON.parse(r.calls.find(c=>c.url.startsWith('http://gw/v1/chat/completions')).body);
+  eq(txtCall.messages[1].content,'chicken carbonara and spaghetti');                          // plain text, no image part
+  ok(txtCall.messages[0].content.includes('written description')); ok(!JSON.stringify(txtCall).includes('image_url'));
+  ok(txtCall.messages[0].content.includes('carbonara and spaghetti" is one pasta dish'));
+  eq(txtCall.response_format.json_schema.strict,true);
+  for (const bad of [{},{description:'ab'},{description:'   '},{description:42}]){
+    r=await call({body:bad}); eq([r.status,r.json.error,r.calls.length],[400,'bad_request',1]);   // Supabase check only, no AI call
+  }
+  r=await call({body:{description:'mystery'},ai:aiOk({items:[],totals:{},assumptions:[],warnings:[]})}); eq(r.json.message,'No food was recognised in that description.');
+  r=await call({body:{description:'x'.repeat(900)}}); eq(JSON.parse(r.calls[1].body).messages[1].content.length,500);
+  // The photo path is unchanged: a photo still gets the image prompt.
+  r=await call(); ok(JSON.stringify(JSON.parse(r.calls[1].body).messages[1].content).includes('image_url'));
 
   // --- Gate 3: app side ---
   const p=app('2026-09-23');
@@ -1338,6 +1354,72 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   await realCompress({type:'image/jpeg',size:40*1024*1024}).then(()=>ok(false),e=>ok(e.message.includes('too large')));
   // Photos are never kept: nothing image-like in saved state.
   ok(!p.memory.get('caprica_workout_v2').includes('data:image'));
+
+  // --- v64: ✨ Estimate a typed meal (AI text estimate, built-in fallback) ---
+  // The built-in table: whole dishes first, parts for the rest, nothing counted twice.
+  const re=app('2026-09-23');
+  const rough=q=>re.run("roughEstimate("+JSON.stringify(q)+").items.map(i=>[i.name,i.kcal])");
+  eq(rough('chicken carbonara and spaghetti'),[['chicken carbonara',950]]);                  // the pasta is in the dish
+  eq(rough('Chicken Carbonara'),[['chicken carbonara',950]]);
+  eq(rough('2 slices of pepperoni pizza and a beer'),[['pepperoni pizza',620],['beer',150]]);
+  eq(rough('large burger and fries'),[['burger',770],['fries',400]]);
+  eq(rough('half a chicken alfredo'),[['chicken alfredo',550]]);
+  eq(rough('chicken with rice and broccoli'),[['chicken',250],['rice',210],['broccoli',50]]);
+  eq(rough('chicken and alfredo'),[['chicken',250],['alfredo',450],['pasta (assumed)',330]]);
+  eq(rough('mac and cheese'),[['mac and cheese',600]]);                                      // not mac + cheese
+  eq(rough('oatmeal with banana and coffee'),[['oatmeal',250],['banana',105],['coffee',5]]);
+  eq(rough('bowl of zorblax stew'),[]); eq(re.run("roughEstimate('bowl of zorblax stew').unknown"),'zorblax stew');
+  eq(rough(''),[]); eq(rough('<script>'),[]);
+  // In the search: the ✨ row appears once 3+ letters are typed, escaped.
+  re.run("openMealEditor('2026-09-23',null);window._mealEditor.search={q:'ab',mine:[],cnf:[],off:[],cnfStatus:'ok',offStatus:'idle',offMessage:'',pick:null}");
+  ok(!re.run("fsResultsHtml(window._mealEditor)").includes('fs-estimate'));
+  re.run("window._mealEditor.search.q='<b>pie</b> & fries'");
+  let reh=re.run("fsResultsHtml(window._mealEditor)");
+  ok(reh.includes('data-act="fs-estimate"')); ok(reh.includes('✨ Estimate “&lt;b&gt;pie&lt;/b&gt; &amp; fries”')); ok(reh.indexOf('fs-estimate') < reh.indexOf('Your foods'));
+  // No Sync: straight to the built-in estimate, no network call, nothing saved.
+  re.run("window.__rc=[];fetch=async(u,o)=>{window.__rc.push({u,o});throw new Error('should not call')}");
+  const reBlob=re.memory.get('caprica_workout_v2');
+  re.run("window._mealEditor.search.q='chicken carbonara and spaghetti'");
+  await re.run("(()=>{const e={dataset:{act:'fs-estimate'}};e.closest=()=>e;return handleFoodClick({target:e});})()"); await tick();
+  eq(re.run("window.__rc.length"),0); eq(re.run("window._mealEditor.search"),null);
+  eq(re.run("window._mealEditor.items.map(i=>[i.name,i.kcal,i.proteinG,i.source,i.confidence])"),[['chicken carbonara',950,0,'est','low']]);
+  eq(re.memory.get('caprica_workout_v2'),reBlob);
+  reh=re.el('modal').innerHTML;
+  ok(reh.includes('Rough estimate for “chicken carbonara and spaghetti”')); ok(reh.includes('AI estimate unavailable: AI estimates need ☁️ Sync set up'));
+  ok(reh.includes('Rough estimate · calories only')); ok(reh.includes('950 kcal'));
+  re.run("window._mealEditor.editing=0;renderMealEditor()"); ok(re.el('modal').innerHTML.includes('add protein, carbs and fat if you know them'));
+  re.run("window._mealEditor.editing=null;window._mealEditor.category='dinner';mealSaveDraft()");
+  eq(re.run("food.mealsByDay['2026-09-23'][0].items.map(i=>[i.name,i.kcal,i.source])"),[['chicken carbonara',950,'est']]);
+  // Nothing recognised: an average meal, said plainly.
+  re.run("openMealEditor('2026-09-23',null);window._mealEditor.search={q:'zorblax stew',mine:[],cnf:[],off:[],cnfStatus:'ok',offStatus:'idle',offMessage:'',pick:null}");
+  await re.run("fsEstimate(window._mealEditor)");
+  eq(re.run("window._mealEditor.items.map(i=>[i.name,i.kcal])"),[['zorblax stew',500]]); ok(re.el('modal').innerHTML.includes('average meal (500 kcal)'));
+  // With Sync: the AI gets the words only (no photo), with the sync code in a header.
+  re.memory.set('caprica_workout_sync_key',KEY);
+  re.run("navigator.onLine=true;window.__rc=[];fetch=async(u,o)=>{window.__rc.push({u,o});return {ok:true,status:200,json:async()=>window.__resp}};"
+    +"window.__resp={items:[{name:'Chicken carbonara',grams:450,kcal:980,proteinG:48,carbsG:85,fatG:48,confidence:'medium',notes:''}],assumptions:['One restaurant plate'],warnings:[]}");
+  re.run("openMealEditor('2026-09-23',null);window._mealEditor.items=[{name:'Coffee',kcal:'5'}];window._mealEditor.search={q:'chicken carbonara and spaghetti',mine:[],cnf:[],off:[],cnfStatus:'ok',offStatus:'idle',offMessage:'',pick:null}");
+  await re.run("fsEstimate(window._mealEditor)");
+  const rc=re.run("window.__rc[0]");
+  eq(rc.u,'/api/analyze-food'); eq(rc.o.headers['X-Sync-Key'],KEY); eq(JSON.parse(rc.o.body),{description:'chicken carbonara and spaghetti'});
+  eq(re.run("window._mealEditor.items.map(i=>[i.name,i.kcal,i.proteinG,i.source])"),[['Coffee','5',null,null],['Chicken carbonara',980,48,'ai']]);
+  eq(re.run("window._mealEditor.ai"),undefined);                                             // the photo box stays shut
+  reh=re.el('modal').innerHTML; ok(reh.includes('✨ AI estimate for “chicken carbonara and spaghetti” added below (1 item)')); ok(reh.includes('Assumed: One restaurant plate'));
+  // The AI fails (e.g. not set up on the server): the built-in estimate fills in and says why.
+  re.run("fetch=async()=>({ok:false,status:503,json:async()=>({error:'not_configured',message:'Photo analysis isn\\'t set up on the server yet.'})})");
+  re.run("openMealEditor('2026-09-23',null);window._mealEditor.search={q:'large burger and fries',mine:[],cnf:[],off:[],cnfStatus:'ok',offStatus:'idle',offMessage:'',pick:null}");
+  await re.run("fsEstimate(window._mealEditor)");
+  eq(re.run("window._mealEditor.items.map(i=>[i.name,i.kcal,i.source])"),[['1.4 × burger',770,'est'],['fries',400,'est']]);
+  ok(re.el('modal').innerHTML.includes('AI estimate unavailable: Photo analysis isn&#39;t set up') || re.el('modal').innerHTML.includes("AI estimate unavailable: Photo analysis isn't set up"));
+  // Offline: no call, built-in estimate.
+  re.run("navigator.onLine=false;window.__rc=[];fetch=async(u,o)=>{window.__rc.push(u);throw new Error('x')}");
+  re.run("openMealEditor('2026-09-23',null);window._mealEditor.search={q:'poutine',mine:[],cnf:[],off:[],cnfStatus:'ok',offStatus:'idle',offMessage:'',pick:null}");
+  await re.run("fsEstimate(window._mealEditor)"); eq(re.run("window.__rc.length"),0); eq(re.run("window._mealEditor.items[0].kcal"),750);
+  // An answer that arrives after the editor closed is dropped.
+  re.run("navigator.onLine=true;let __go;fetch=()=>new Promise(r=>{__go=()=>r({ok:true,status:200,json:async()=>({items:[{name:'Late',kcal:1}]})})})");
+  re.run("openMealEditor('2026-09-23',null);window._mealEditor.search={q:'late dinner',mine:[],cnf:[],off:[],cnfStatus:'ok',offStatus:'idle',offMessage:'',pick:null}");
+  const reLate=re.run("fsEstimate(window._mealEditor)"); re.run("mealCancel();__go()"); await reLate;
+  eq(re.run("window._mealEditor"),null); ok(!JSON.stringify(re.run("food.mealsByDay")).includes('Late'));
   // --- Android back button (v51) ---
   // One guard entry is kept above the page; each back press consumes it, the
   // app handles it, and the guard is put back.
@@ -1814,6 +1896,67 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   ok(!lqh.includes('Bad"x'));
   const handler=lqh.match(/onblur="(onWeightBlur\(this,[^"]*)"/)[1].replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   eq(new Function('onWeightBlur','return '+handler.replace('this','null'))((e,d,i,n)=>n),'Bad"x" O\'Neil \\');
+
+  // --- v64: + Add set / − Remove set in the logger (this day only) ---
+  const as=app('2026-09-23'); as.run("goToDay('"+LD+"')");
+  let ash=as.el('workout-container').innerHTML;
+  ok(ash.includes('<div class="lg-sets"><button onclick="logRemoveSet()" aria-label="Remove the last set">− Remove set</button><button onclick="logAddSet()" aria-label="Add a set">＋ Add set</button></div>'));
+  ok(ash.indexOf('class="lg-sets"') < ash.indexOf('class="lg-done"'));                      // above the Done button
+  const asTemplate=JSON.stringify(as.run("templateFor('"+LD+"','Upper A')"));
+  as.run("logAddSet()");
+  eq(as.run("getPlan('"+LD+"')[0].sets"),3); eq(as.run("S().dayTypes['"+LD+"']"),'Upper A');   // pinned, this day's plan only
+  eq(JSON.stringify(as.run("templateFor('"+LD+"','Upper A')")),asTemplate); eq(as.run("slotChoice('Upper A',0)"),null);
+  ok(as.el('workout-container').innerHTML.includes('Set 1 of 3')); ok(as.el('toast').textContent.includes('Set 3 added'));
+  ok(JSON.parse(as.memory.get('caprica_workout_sync_meta')||'{"dirty":true}').dirty!==false);
+  // One more set after finishing the exercise reopens it and prefills from the set before.
+  as.run("logType('reps','8');logDone();logType('reps','9');logDone();logType('reps','7');logDone()");
+  eq(as.run("S().sessionLog['"+LD+"'][0].done"),true); eq(as.run("loggerIndex('"+LD+"')"),1);
+  as.run("logGo('"+LD+"',0);logAddSet()");
+  eq(as.run("S().sessionLog['"+LD+"'][0].done"),false); eq(as.run("loggerIndex('"+LD+"')"),0);
+  ash=as.el('workout-container').innerHTML; ok(ash.includes('Set 4 of 4')); ok(ash.includes('id="lg-reps" type="text" inputmode="numeric" value="7"'));
+  // Remove: the empty extra set goes and the exercise is done again; a logged set is never removed.
+  as.run("logRemoveSet()");
+  eq(as.run("getPlan('"+LD+"')[0].sets"),3); eq(as.run("S().sessionLog['"+LD+"'][0].done"),true); eq(as.run("S().sessionLog['"+LD+"'][0].reps"),[8,9,7]);
+  ok(as.el('workout-container').innerHTML.includes('<button onclick="logRemoveSet()" class="off"'));
+  as.run("logRemoveSet()");
+  eq(as.run("getPlan('"+LD+"')[0].sets"),3); eq(as.run("S().sessionLog['"+LD+"'][0].reps"),[8,9,7]); ok(as.el('toast').textContent.includes('Set 3 is logged'));
+  // Limits: 6 sets at most, 1 at least.
+  as.run("logGo('"+LD+"',2);for(let k=0;k<8;k++) logAddSet()"); eq(as.run("getPlan('"+LD+"')[2].sets"),6); ok(as.el('toast').textContent.includes('6 sets is the most'));
+  ok(as.el('workout-container').innerHTML.includes('<button onclick="logAddSet()" class="off"'));
+  as.run("for(let k=0;k<8;k++) logRemoveSet()"); eq(as.run("getPlan('"+LD+"')[2].sets"),1); ok(as.el('toast').textContent.includes('Keep at least one set'));
+  // Another day of the same workout keeps the plan's set count.
+  as.run("S().dayTypes['2026-09-29']='Upper A';invalidateProjection()"); eq(as.run("getPlan('2026-09-29')[0].sets"),as.run("templateFor('2026-09-29','Upper A')[0].sets"));
+  // Adding a set rolls back an approved raise (not every set is at the top any more).
+  const ar=app('2026-09-23'); ar.run("goToDay('"+LD+"');logType('reps','10');logDone();logType('reps','10');logDone()");
+  ar.run("syncProgression('"+LD+"',0,true)"); eq(ar.run("getProgression()['Barbell Bench Press'].weight"),'155');
+  ar.run("logGo('"+LD+"',0);logAddSet()"); eq(ar.run("getProgression()['Barbell Bench Press'].weight"),'150'); ok(ar.el('toast').textContent.includes('back to 150'));
+
+  // --- v64: keep the screen on in the logger, 10 minutes after the last tap ---
+  const wk=app('2026-09-23');
+  wk.run("var wkLog=[];document.visibilityState='visible';navigator.wakeLock={request(t){const l={type:t,released:false,ls:[],addEventListener(e,f){this.ls.push(f)},release(){this.released=true;wkLog.push('release');this.ls.forEach(f=>f())}};wkLog.push('request:'+t);return Promise.resolve(l)}}");
+  const wkBlob=wk.memory.get('caprica_workout_v2');
+  wk.fire('click'); await tick(); eq(wk.run("wkLog"),[]);                                    // not in the logger: nothing asked
+  wk.run("goToDay('"+LD+"')"); wk.fire('click'); await tick();
+  eq(wk.run("wkLog"),['request:screen']); ok(wk.run("!!awakeLock")); eq(wk.el('lg-awake').textContent,'☀ Screen stays on');
+  eq(wk.run("awakeUntil-Date.now()"),600000);                                                 // 10 minutes
+  wk.fire('click'); await tick(); eq(wk.run("wkLog"),['request:screen']);                    // a tap restarts the clock, no second lock
+  ok(wk.run("renderLogger('"+LD+"')").includes('id="lg-awake">☀ Screen stays on<'));
+  eq(wk.memory.get('caprica_workout_v2'),wkBlob);                                            // never saved
+  // Ten minutes with no tap: released.
+  wk.run("awakeUntil=Date.now()-1;awakeExpire()"); eq(wk.run("wkLog"),['request:screen','release']); eq(wk.run("awakeLock"),null); eq(wk.el('lg-awake').textContent,'');
+  // The phone drops it when the app is hidden; coming back inside the window asks again.
+  wk.fire('click'); await tick(); wk.run("awakeLock.release()"); eq(wk.run("awakeLock"),null);
+  wk.run("document.visibilityState='hidden'"); wk.fire('visibilitychange'); await tick(); eq(wk.run("wkLog.filter(x=>x==='request:screen').length"),2);
+  wk.run("document.visibilityState='visible'"); wk.fire('visibilitychange'); await tick(); eq(wk.run("wkLog.filter(x=>x==='request:screen').length"),3); ok(wk.run("!!awakeLock"));
+  // Leaving the logger (any way, back button included) lets go at once.
+  wk.run("switchSection('food')"); eq(wk.run("awakeLock"),null); eq(wk.run("awakeUntil"),0); eq(wk.run("wkLog[wkLog.length-1]"),'release');
+  // A phone that refuses (or has no wake lock) just carries on.
+  const wr=app('2026-09-23'); wr.run("document.visibilityState='visible';navigator.wakeLock={request(){return Promise.reject(new Error('NotAllowed'))}};goToDay('"+LD+"')");
+  wr.fire('click'); await tick(); eq(wr.run("awakeLock"),null); eq(wr.run("awakeAsking"),false);
+  const wn=app('2026-09-23'); wn.run("goToDay('"+LD+"')"); wn.fire('click'); await tick(); eq(wn.run("awakeLock"),null);
+  // Rest days have no logger: nothing asked.
+  const wd=app('2026-09-23'); wd.run("var n=0;document.visibilityState='visible';navigator.wakeLock={request(){n++;return Promise.resolve({release(){}})}};setDayType('2026-09-26','Rest');goToDay('2026-09-26')");
+  wd.fire('click'); await tick(); eq(wd.run("n"),0);
 
 
   finished=true;

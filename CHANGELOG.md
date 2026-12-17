@@ -6,6 +6,18 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-16 — v64: Add / remove sets, screen stays on, ✨ estimate a typed meal
+
+William's requests (his choices in brackets).
+
+- **＋ Add set / − Remove set** above the Done button in the logger (just today). Same as Exercise settings → Sets: changes this day's plan through `editPlan` (pins the day), 1–6 sets; the saved routine is untouched. Adding a set to a finished exercise reopens it and prefills from the set before. **Remove never deletes a logged set** — it only removes an empty last set (and marks the exercise done again if the rest are logged). Both rerun `syncProgression`, so an approved raise rolls back when a new empty set means not every set is at the top.
+- **Screen stays on in the logger** (10 minutes after the last tap). Screen Wake Lock: any click or typing while the logger is showing asks for it and restarts the 10 minutes; leaving the logger (any way, the back button included, via `render()` → `awakeAfterRender()`) or 10 quiet minutes releases it; coming back to the app inside the window asks again (phones drop the lock when the app is hidden). "☀ Screen stays on" shows under the exercise count while it's held. Phones that refuse or lack the API just time out as before. Session-only: nothing saved or synced.
+- **✨ Estimate "…"** at the top of food search once 3+ letters are typed (AI with offline backup). With Sync and a connection, the words go to `/api/analyze-food`, which now accepts a **description with no photo** (same sync-code auth, its own text prompt, same strict schema and clamping). Anything else — no Sync, offline, any server error such as the AI not being set up — falls back to `roughEstimate()`, a built-in table of ~110 dishes and ~80 parts (typical single servings): whole dishes first, parts for the rest, a dish's own carb isn't counted twice ("chicken carbonara and spaghetti" = 950 kcal, once), amounts and sizes read ("2 slices", "half", "large"); nothing recognised → a plain 500 kcal "average meal". Either way the result only fills the open editor as editable rows; nothing saves until Save. AI rows are `source: 'ai'` as with photos; built-in rows are `source: 'est'`, **calories only** (protein/carbs/fat 0, labelled "Rough estimate · calories only"). The banner says which was used and why the AI wasn't.
+
+Not done yet (waiting on William): warm-up sets. He asked why warm-ups would only be on the first two lifts; the answer (no specific study — coaching practice is per muscle group, and his plans train a new muscle with almost every exercise) and a proposal are in chat.
+
+Validation: syntax and 1,461 assertions passed. 23 deliberate mutations from a scratch copy of every tracked file (baseline checked first): 22 caught; the survivor drops the "editor closed while waiting" guard in `fsEstimate`, which is equivalent (the late answer lands on a discarded draft that can't be saved) — same as the known photo guard. Browser check on localhost, fetch stubbed, no sync code, at 320/375/414px: Add set → 3 sets, "☀ Screen stays on" shown and released on leaving, estimate row and rough result render, no overflow, no sync calls; only console error is the pre-existing favicon 404. **The AI text estimate itself is unproven live** — like photo estimates, it depends on the Netlify AI Gateway env vars, which can't be checked from here without his sync code.
+
 ## 2026-12-15 — v63: History chart in the workout logger
 
 William's request: see past results for the exercise you're on, weight and best set on one chart, on the same screen, below "How to · video · settings" and above the exercise list.
