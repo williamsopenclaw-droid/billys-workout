@@ -6,6 +6,18 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-16 — v65: Warm-up sets in the logger
+
+William's request, with the design he approved: warm-ups on every exercise, sized per muscle group rather than "the first two lifts".
+
+- **Where they come from:** 2 warm-ups on the first heavy compound lift for a muscle group (bench, squats, deadlifts, presses, rows, pulldowns, hip thrust, lunges: `isCompoundLift`), 1 on a later compound for a muscle already worked that day, 0 on everything else and on bodyweight/band loads (`defaultWarmups`). A normal Upper A: bench 2, pull-ups 0, cable row 1, dumbbell press 2, face pulls 0, pushdowns 0.
+- **In the logger:** warm-ups come first, as amber outlined dots before the set dots ("Warm-up 1 of 2 · ~50% of 150 lb · then 2 working sets"). Suggested ~50% × 8 then ~70% × 5 of the working weight (40/60/80% with 3, rounded to the exercise's weight step); the steppers change them like any set. **Done · warm-up** logs it and starts a **1:00** rest; after the last warm-up the logger moves to set 1 at the working weight. Tapping a logged warm-up dot edits it (no rest).
+- **Warm-ups −/＋ and Skip →** (0–4, this day only, saved on the day's plan entry as `warmups`) show only until the first working set is logged; − never drops below a logged warm-up. Logging a working set ends the warm-ups for that exercise.
+- **Kept apart from working sets:** stored as `sess.warmup = [{weight, reps}]` (unknown fields kept); `logWarmup` never touches `sess.reps`, `sess.weight`, `done`, the progression weight or `syncProgression`. Trends, the history chart, "Last time", the CSV and `hasLog` read only working sets, so none of them change.
+- Test harness: tests written before warm-ups get none by default (`defaultWarmups=()=>0`, like the Mon–Fri schedule pin); pass `{warmups:true}` to `app()` for the real default.
+
+Validation: syntax and 1,550 assertions passed. 19 deliberate warm-up mutations from a scratch copy of every tracked file (baseline checked first), all caught after two gaps found by the first run were closed (band exercises whose names look compound; a weight that doesn't round evenly). One redundant draft check found the same way was removed instead. The v64 mutation set still passes (same one known-equivalent survivor). Browser check on localhost, fetch stubbed, no sync code, at 320/375/414px: real Upper A suggestions as above, warm-up → 1:00 rest → warm-up 2, no overflow, no console errors, no sync calls.
+
 ## 2026-12-16 — v64: Add / remove sets, screen stays on, ✨ estimate a typed meal
 
 William's requests (his choices in brackets).

@@ -581,6 +581,17 @@ body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sa
 .lg-done{display:block;width:100%;height:68px;margin-top:6px;border:none;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
 .lg-awake{display:block;margin-top:2px;font-size:12px;color:var(--muted);letter-spacing:0;text-transform:none}
 .lg-awake:empty{display:none}
+.lg-dots button.warm{width:30px}
+.lg-dots button.warm::after{background:transparent;border:2px solid var(--amber);top:6px;height:6px}
+.lg-dots button.warm.now::after{background:var(--muted)}
+.lg-dots button.warm.done::after{background:var(--amber)}
+.lg-set-warm{color:var(--amber)}
+.lg-warm{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--muted);font-size:14px}
+.lg-warm span{flex:1;white-space:nowrap}
+.lg-warm b{min-width:18px;text-align:center;color:var(--text);font-size:16px}
+.lg-warm button{min-width:40px;min-height:36px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font:600 16px Barlow,system-ui,sans-serif;cursor:pointer}
+.lg-warm button.off{opacity:.45}
+.lg-warm .lg-warm-skip{font-size:14px;padding:0 12px;color:var(--amber)}
 .lg-sets{display:flex;gap:8px;margin-top:12px}
 .lg-sets button{flex:1;min-height:44px;border:1px solid var(--border,#2a2f36);border-radius:14px;background:var(--card);color:var(--text);font:600 15px Barlow,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .lg-sets button.off{opacity:.45}
@@ -1151,7 +1162,7 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v64';
+const APP_VERSION = 'v65';
 // v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
 const SECTIONS = ['today', 'workout', 'food', 'admin'];
 // calView: the Calendar tab's week list or month grid (per device, like the tab).
@@ -2151,6 +2162,102 @@ function isTimedExercise(ex, prog){ return ex.exercise === 'Plank' || /sec|\ds\b
 // Main lifts are the first two of the day (that's how every plan is ordered).
 function restSecondsFor(i){ return i < 2 ? 150 : 75; }
 
+// v65: warm-up sets. Kept in sess.warmup = [{weight, reps}], apart from the
+// working sets in sess.reps, so progression, "done", Trends, the history chart
+// and the CSV never see them. How many an exercise gets: the day's choice
+// (plan entry .warmups, set by ＋/− in the logger), else 2 on the first heavy
+// compound lift for a muscle group, 1 on a later compound for a muscle already
+// worked that day, 0 on everything else (and on bodyweight/band loads).
+// They're offered only before the first working set is logged.
+const WARMUP_REST = 60, WARMUP_MAX = 4;
+const COMPOUND_RE = /bench press|squat|deadlift|overhead press|shoulder press|dumbbell press|barbell press|incline .*press|hip thrust|\brow\b|pulldown|leg press|lunge/i;
+const WARMUP_PCTS = { 1: [0.6], 2: [0.5, 0.7], 3: [0.4, 0.6, 0.8], 4: [0.4, 0.55, 0.7, 0.85] };
+function isCompoundLift(name){ return COMPOUND_RE.test(name || '') && !/^band\b|\(band\)/i.test(name || ''); }
+function defaultWarmups(ds, i, ex, plan){
+  if (!isCompoundLift(ex.exercise) || !Number.isFinite(parseFloat(getWeight(ds, i, ex.exercise)))) return 0;
+  return plan.slice(0, i).some(e => e && e.muscle && e.muscle === ex.muscle) ? 1 : 2;
+}
+function plannedWarmups(ds, i){
+  const plan = getPlan(ds) || [], ex = plan[i];
+  if (!ex) return 0;
+  if (Number.isInteger(ex.warmups) && ex.warmups >= 0 && ex.warmups <= WARMUP_MAX) return ex.warmups;
+  return defaultWarmups(ds, i, ex, plan);
+}
+function warmupLogged(sess, w){
+  const e = sess && Array.isArray(sess.warmup) ? sess.warmup[w] : null;
+  return !!(e && typeof e === 'object' && e.reps !== undefined && e.reps !== null && e.reps !== '');
+}
+function warmupsLoggedTo(sess){            // 1 + the highest logged warm-up, so "remove" never drops one
+  const a = sess && Array.isArray(sess.warmup) ? sess.warmup : [];
+  for (let w = a.length - 1; w >= 0; w--) if (warmupLogged(sess, w)) return w + 1;
+  return 0;
+}
+function openWarmup(ds, i, ex){
+  if (loggedSetCount(ds, i, ex) > 0) return -1;
+  const sess = peekSession(ds, i), n = plannedWarmups(ds, i);
+  for (let w = 0; w < n; w++) if (!warmupLogged(sess, w)) return w;
+  return -1;
+}
+// ~50% × 8 then ~70% × 5 of the working weight, rounded to the exercise's step.
+function warmupSuggest(ds, i, ex, w){
+  const n = Math.max(1, Math.min(WARMUP_MAX, Math.max(plannedWarmups(ds, i), w + 1)));
+  const pcts = WARMUP_PCTS[n], pct = pcts[Math.min(w, pcts.length - 1)];
+  const reps = pct <= 0.45 ? 10 : pct <= 0.55 ? 8 : pct <= 0.65 ? 6 : pct <= 0.75 ? 5 : 3;
+  const work = getWeight(ds, i, ex.exercise), num = parseFloat(work);
+  let weight = String(work || '');
+  if (Number.isFinite(num) && num > 0){ const step = weightStep(ex) || 5; weight = String(Math.round(Math.max(step, Math.round(num * pct / step) * step) * 100) / 100); }
+  return { weight, reps, pct };
+}
+// The mutation for a warm-up: never touches the working weight, reps, done or progression.
+function logWarmup(ds, i, w, weight, reps){
+  const ex = (getPlan(ds) || [])[i];
+  if (!ex || !Number.isInteger(w) || w < 0 || w >= WARMUP_MAX) return false;
+  const r = Number(reps);
+  if (!Number.isInteger(r) || r < 0 || r > 999) return false;
+  const wt = String(weight == null ? '' : weight).trim();
+  if (wt && !BAND_WEIGHTS.includes(wt)){ const n = Number(wt); if (!Number.isFinite(n) || n < 0 || n > 2000) return false; }
+  pinIfNeeded(ds);
+  const sess = getSession(ds, i);
+  if (!Array.isArray(sess.warmup)) sess.warmup = [];
+  for (let k = 0; k < w; k++) if (sess.warmup[k] === undefined) sess.warmup[k] = null;
+  sess.warmup[w] = Object.assign({}, sess.warmup[w] && typeof sess.warmup[w] === 'object' ? sess.warmup[w] : {}, { weight: wt, reps: r });
+  saveState();
+  return true;
+}
+function logWarmupCount(delta){
+  const ds = viewState.dayAnchor, i = loggerIndex(ds);
+  const ex = (getPlan(ds) || [])[i];
+  if (!ex) return;
+  if (loggedSetCount(ds, i, ex) > 0){ toast('Warm-ups come before your first working set'); return; }
+  const n = plannedWarmups(ds, i) + delta, keep = warmupsLoggedTo(peekSession(ds, i));
+  if (n > WARMUP_MAX){ toast(WARMUP_MAX + ' warm-ups is the most'); return; }
+  if (n < 0) return;
+  if (n < keep){ toast('Warm-up ' + keep + ' is logged — tap it to edit it'); return; }
+  editPlan(ds)[i].warmups = n;
+  logPos = { ds, i }; logDraft = null;
+  saveState();
+  render();
+}
+function logSkipWarmups(){
+  const ds = viewState.dayAnchor, i = loggerIndex(ds);
+  const ex = (getPlan(ds) || [])[i];
+  if (!ex || loggedSetCount(ds, i, ex) > 0) return;
+  editPlan(ds)[i].warmups = warmupsLoggedTo(peekSession(ds, i));
+  logPos = { ds, i }; logDraft = null;
+  saveState();
+  render();
+  toast('Warm-ups skipped — set 1');
+}
+function logPickWarmup(ds, i, w){
+  const ex = (getPlan(ds) || [])[i];
+  if (!ex || !Number.isInteger(w) || w < 0 || w >= WARMUP_MAX) return;
+  const sess = peekSession(ds, i), sg = warmupSuggest(ds, i, ex, w);
+  const e = warmupLogged(sess, w) ? sess.warmup[w] : null;
+  logPos = { ds, i };
+  logDraft = { ds, i, w, s: Math.max(0, firstOpenSet(ds, i, ex)), review: false, weight: e ? String(e.weight || '') : sg.weight, reps: e ? Number(e.reps) : sg.reps };
+  render();
+}
+
 function loggerIndex(ds){
   const plan = getPlan(ds) || [];
   if (logPos && logPos.ds === ds && plan[logPos.i]) return logPos.i;
@@ -2164,9 +2271,15 @@ function loggerDraft(ds, i){
   const ex = (getPlan(ds) || [])[i];
   if (!ex) return null;
   let s = firstOpenSet(ds, i, ex);
-  if (logDraft && logDraft.ds === ds && logDraft.i === i && logDraft.s < ex.sets) return logDraft;
+  if (logDraft && logDraft.ds === ds && logDraft.i === i && logDraft.s < ex.sets) return logDraft;   // warm-up drafts carry a valid s too
+  const w = openWarmup(ds, i, ex);
+  if (w !== -1){ const sg = warmupSuggest(ds, i, ex, w); return { ds, i, w, s: Math.max(0, s), review: false, weight: sg.weight, reps: sg.reps }; }
   const review = s === -1;           // every set logged and none picked: show the summary, not an edit
   if (review) s = ex.sets - 1;
+  return workingDraft(ds, i, ex, s, review);
+}
+// Working set s: logged → previous set → last session → range low end.
+function workingDraft(ds, i, ex, s, review){
   const sess = peekSession(ds, i);
   const prev = getPreviousStats(ex.exercise, ds, i);
   const prog = dayProgression(ds, ex);
@@ -2175,7 +2288,7 @@ function loggerDraft(ds, i){
   else if (s > 0 && setHasReps(sess, s - 1)) reps = Number(sess.reps[s - 1]);
   else if (prev && prev.reps && prev.reps[s] != null && prev.reps[s] !== '') reps = Number(prev.reps[s]);
   else reps = parseInt((prog && prog.range) || ex.range || '', 10) || 0;
-  return { ds, i, s, review, weight: String(getWeight(ds, i, ex.exercise) || ''), reps: Number.isFinite(reps) ? reps : 0 };
+  return { ds, i, s, review: !!review, weight: String(getWeight(ds, i, ex.exercise) || ''), reps: Number.isFinite(reps) ? reps : 0 };
 }
 
 function renderLogger(ds){
@@ -2201,15 +2314,35 @@ function renderLogger(ds){
   }
   h += '</div>';
   h += '<div class="lg-name">' + esc(ex.exercise) + '</div>';
-  h += '<div class="lg-set">' + (allLogged && !editing ? 'All ' + ex.sets + ' sets logged' : 'Set ' + (d.s + 1) + ' of ' + ex.sets)
+  const warm = d.w !== undefined;
+  const nWarm = plannedWarmups(ds, i), warmShown = Math.max(nWarm, warmupsLoggedTo(sess));
+  const warmEditing = warm && warmupLogged(sess, d.w);
+  if (warm){
+    const sg = warmupSuggest(ds, i, ex, d.w), work = getWeight(ds, i, ex.exercise);
+    h += '<div class="lg-set lg-set-warm">Warm-up ' + (d.w + 1) + ' of ' + Math.max(warmShown, d.w + 1)
+      + (Number.isFinite(parseFloat(work)) ? ' · ~' + Math.round(sg.pct * 100) + '% of ' + esc(work) + ' lb' : '')
+      + ' · then ' + ex.sets + ' working set' + (ex.sets === 1 ? '' : 's') + '</div>';
+  } else h += '<div class="lg-set">' + (allLogged && !editing ? 'All ' + ex.sets + ' sets logged' : 'Set ' + (d.s + 1) + ' of ' + ex.sets)
     + (range ? ' · target ' + esc(range) : '') + '</div>';
   h += '<div class="lg-dots">';
+  for (let w = 0; w < warmShown; w++){
+    const cls = 'warm' + (warmupLogged(sess, w) ? ' done' : (warm && w === d.w ? ' now' : '')) + (warm && w === d.w ? ' sel' : '');
+    h += '<button class="' + cls + '" onclick="logPickWarmup(\'' + ds + '\',' + i + ',' + w + ')" aria-label="Warm-up ' + (w + 1)
+      + (warmupLogged(sess, w) ? ', logged ' + esc(sess.warmup[w].reps) : '') + '"></button>';
+  }
   for (let s = 0; s < ex.sets; s++){
-    const cls = setHasReps(sess, s) ? 'done' : (s === d.s ? 'now' : '');
-    h += '<button class="' + cls + (s === d.s ? ' sel' : '') + '" onclick="logPickSet(\'' + ds + '\',' + i + ',' + s + ')" aria-label="Set ' + (s + 1)
+    const cls = setHasReps(sess, s) ? 'done' : (!warm && s === d.s ? 'now' : '');
+    h += '<button class="' + cls + (!warm && s === d.s ? ' sel' : '') + '" onclick="logPickSet(\'' + ds + '\',' + i + ',' + s + ')" aria-label="Set ' + (s + 1)
       + (setHasReps(sess, s) ? ', logged ' + esc(sess.reps[s]) : '') + '"></button>';
   }
   h += '</div>';
+  if (loggedSetCount(ds, i, ex) === 0){
+    h += '<div class="lg-warm"><span>Warm-ups</span>'
+      + '<button onclick="logWarmupCount(-1)"' + (nWarm <= warmupsLoggedTo(sess) ? ' class="off"' : '') + ' aria-label="One fewer warm-up">−</button>'
+      + '<b>' + nWarm + '</b>'
+      + '<button onclick="logWarmupCount(1)"' + (nWarm >= WARMUP_MAX ? ' class="off"' : '') + ' aria-label="One more warm-up">＋</button>'
+      + (warm ? '<button class="lg-warm-skip" onclick="logSkipWarmups()">Skip →</button>' : '') + '</div>';
+  }
   if (prev){
     const reps = (prev.reps || []).filter(r => r !== undefined && r !== null && r !== '');
     h += '<div class="lg-last">Last time, ' + esc(fmtShort(prev.date)) + ': ' + (prev.weight ? esc(prev.weight) + ' × ' : '') + esc(reps.join(', ') || '—') + '</div>';
@@ -2230,14 +2363,15 @@ function renderLogger(ds){
 
   const lastEx = i === plan.length - 1;
   let label;
-  if (editing) label = 'Save set ' + (d.s + 1);
+  if (warm) label = warmEditing ? 'Save warm-up ' + (d.w + 1) : 'Done · warm-up';
+  else if (editing) label = 'Save set ' + (d.s + 1);
   else if (d.s < ex.sets - 1) label = 'Done · rest';
   else label = lastEx ? 'Done · finish' : 'Done · next exercise';
   // v64: change the set count right here, for this day only (same as Exercise settings → Sets).
   const lastLogged = setHasReps(sess, ex.sets - 1);
   h += '<div class="lg-sets"><button onclick="logRemoveSet()"' + (ex.sets <= 1 || lastLogged ? ' class="off"' : '') + ' aria-label="Remove the last set">− Remove set</button>'
     + '<button onclick="logAddSet()"' + (ex.sets >= 6 ? ' class="off"' : '') + ' aria-label="Add a set">＋ Add set</button></div>';
-  if (allLogged && !editing) h += '<button class="lg-done" onclick="logMove(1)">' + (lastEx ? 'Workout finished' : 'Next exercise →') + '</button>';
+  if (allLogged && !editing && !warm) h += '<button class="lg-done" onclick="logMove(1)">' + (lastEx ? 'Workout finished' : 'Next exercise →') + '</button>';
   else h += '<button class="lg-done" onclick="logDone()">' + label + '</button>';
 
   // A gym day only raises a weight when you approve it (Exercise settings).
@@ -2350,6 +2484,15 @@ function logDone(){
   if (!ex) return;
   const d = loggerDraft(ds, i);
   const sess = peekSession(ds, i);
+  if (d.w !== undefined){
+    // A warm-up: its own log, a short rest, then the next warm-up or set 1.
+    const was = warmupLogged(sess, d.w);
+    if (!logWarmup(ds, i, d.w, d.weight, d.reps)){ toast('Check the numbers: reps 0–999, weight 0–2000'); return; }
+    logDraft = null; logPos = { ds, i };
+    if (!was) restStart(WARMUP_REST);
+    render();
+    return;
+  }
   const editing = setHasReps(sess, d.s);
   const res = logSet(ds, i, d.s, d.weight, d.reps);
   if (res === false){ toast('Check the numbers: reps 0–999, weight 0–2000'); return; }
@@ -2403,7 +2546,8 @@ function logPickSet(ds, i, s){
   logPos = { ds, i };
   const base = loggerDraft(ds, i);
   const sess = peekSession(ds, i);
-  logDraft = Object.assign({}, base, { s, review: false, reps: setHasReps(sess, s) ? Number(sess.reps[s]) : base.reps });
+  logDraft = base.w !== undefined ? workingDraft(ds, i, ex, s, false)     // leaving the warm-ups: a working-set draft
+    : Object.assign({}, base, { s, review: false, reps: setHasReps(sess, s) ? Number(sess.reps[s]) : base.reps });
   render();
 }
 // v64: + Add set / − Remove set in the logger. Changes this day's plan only

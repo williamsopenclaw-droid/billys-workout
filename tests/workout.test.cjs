@@ -39,6 +39,8 @@ function app(date='2026-09-20', saved=null, opts={}){
     fetch:()=>Promise.reject(new Error('offline'))});
   vm.runInContext(scripts[0][1],ctx);
   if(!opts.realDays) vm.runInContext("GYM_DEFAULT_DAYS.splice(0,GYM_DEFAULT_DAYS.length,1,2,3,4,5);invalidateProjection();render()",ctx);
+  // v65: tests written before warm-ups get none by default; pass {warmups:true} for the real default.
+  if(!opts.warmups) vm.runInContext("defaultWarmups=()=>0;render()",ctx);
   return {run:s=>vm.runInContext(s,ctx),el,memory,hist,fire:t=>(listeners[t]||[]).forEach(f=>f({}))};
 }
 function eq(actual,expected){assert.deepEqual(actual === undefined ? undefined : JSON.parse(JSON.stringify(actual)),expected);checks++;}
@@ -1930,6 +1932,81 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   const ar=app('2026-09-23'); ar.run("goToDay('"+LD+"');logType('reps','10');logDone();logType('reps','10');logDone()");
   ar.run("syncProgression('"+LD+"',0,true)"); eq(ar.run("getProgression()['Barbell Bench Press'].weight"),'155');
   ar.run("logGo('"+LD+"',0);logAddSet()"); eq(ar.run("getProgression()['Barbell Bench Press'].weight"),'150'); ok(ar.el('toast').textContent.includes('back to 150'));
+
+  // --- v65: warm-up sets ---
+  // Defaults: 2 on the first heavy compound for a muscle, 1 on a later compound for that muscle, else 0.
+  const wu=app('2026-09-23',null,{warmups:true});
+  eq(wu.run("[0,1].map(k=>plannedWarmups('"+LD+"',k))"),[2,0]);                             // bench 2, pull-ups (bodyweight) 0
+  eq(wu.run("[4,5].map(k=>plannedWarmups('"+LD+"',k))"),[0,0]);                             // face pull, pushdown: not compound
+  eq(wu.run("defaultWarmups('"+LD+"',1,{muscle:'Back',exercise:'Mystery Row'},[])"),0);       // no weight known → 0
+  eq(wu.run("defaultWarmups('"+LD+"',2,getPlan('"+LD+"')[2],getPlan('"+LD+"'))"),1);           // back already worked by pull-ups
+  eq(wu.run("defaultWarmups('"+LD+"',0,{muscle:'Back',exercise:'Seated Cable Row'},[])"),2);
+  for (const n of ['Band Chest Press','Glute Bridge (band)','Barbell Curl','Plank','Leg Extension','Band Squat','Band Row','Band Deadlift','Single-Leg Deadlift (band)','Band Split Squat']) eq(wu.run("isCompoundLift("+JSON.stringify(n)+")"),false);
+  for (const n of ['Barbell Back Squat','Romanian Deadlift','Lat Pulldown','Dumbbell Row','Hip Thrust','Dumbbell Reverse Lunge','Incline Barbell Press']) eq(wu.run("isCompoundLift("+JSON.stringify(n)+")"),true);
+  // The logger opens on warm-up 1: ~50% of 150 rounded to 5 lb, 8 reps.
+  const wuBlob=wu.memory.get('caprica_workout_v2');
+  wu.run("goToDay('"+LD+"')");
+  let wh=wu.el('workout-container').innerHTML;
+  for (const t of ['Warm-up 1 of 2 · ~50% of 150 lb · then 2 working sets','id="lg-weight" type="text" inputmode="decimal" value="75"','id="lg-reps" type="text" inputmode="numeric" value="8"','Done · warm-up','<span>Warm-ups</span>','<b>2</b>','Skip →'])
+    ok(wh.includes(t),t);
+  eq((wh.match(/<button class="warm/g)||[]).length,2); ok(!wh.includes('Set 1 of 2'));
+  eq(wu.memory.get('caprica_workout_v2'),wuBlob);                                             // showing it saves nothing
+  // Done logs the warm-up only: no working reps, no load pinned, no progression; 1:00 rest.
+  wu.run("logDone()");
+  eq(wu.run("S().sessionLog['"+LD+"'][0].warmup"),[{weight:'75',reps:8}]); eq(wu.run("S().sessionLog['"+LD+"'][0].reps"),[]);
+  eq(wu.run("S().sessionLog['"+LD+"'][0].weight"),undefined); eq(wu.run("S().sessionLog['"+LD+"'][0].done"),undefined);
+  eq(wu.run("getProgression()['Barbell Bench Press'].weight"),'150'); eq(wu.run("S().dayTypes['"+LD+"']"),'Upper A');
+  eq(wu.run("restTimer.total"),60); eq(wu.run("hasLog('"+LD+"')"),false);
+  wh=wu.el('workout-container').innerHTML; ok(wh.includes('Warm-up 2 of 2 · ~70% of 150 lb')); ok(wh.includes('value="105"')); ok(wh.includes('id="lg-reps" type="text" inputmode="numeric" value="5"'));
+  // Change the numbers like any set, then the last warm-up hands over to set 1 at the working weight.
+  wu.run("restSkip();logStep('weight',1);logDone()");
+  eq(wu.run("S().sessionLog['"+LD+"'][0].warmup[1]"),{weight:'110',reps:5});
+  wh=wu.el('workout-container').innerHTML; ok(wh.includes('Set 1 of 2 · target 6-10')); ok(wh.includes('value="150"')); ok(wh.includes('Done · rest'));
+  ok(wh.includes('<span>Warm-ups</span>')); ok(!wh.includes('Skip →'));                    // still adjustable, nothing left to skip
+  // The first working set closes the warm-ups; their dots stay and can be fixed.
+  wu.run("logDone()"); wh=wu.el('workout-container').innerHTML;
+  ok(!wh.includes('<span>Warm-ups</span>')); eq((wh.match(/<button class="warm done"/g)||[]).length,2);
+  eq(wu.run("S().sessionLog['"+LD+"'][0].reps"),[6]); eq(wu.run("restTimer.total"),150);
+  wu.run("restSkip();logPickWarmup('"+LD+"',0,0)"); wh=wu.el('workout-container').innerHTML;
+  ok(wh.includes('Save warm-up 1')); ok(wh.includes('value="75"'));
+  wu.run("logType('reps','10');logDone()");
+  eq(wu.run("S().sessionLog['"+LD+"'][0].warmup[0]"),{weight:'75',reps:10}); eq(wu.run("restTimer"),null);   // an edit: no rest
+  ok(wu.el('workout-container').innerHTML.includes('Set 2 of 2'));
+  // Warm-ups never reach Trends, the chart or "Last time".
+  wu.run("logDone()");
+  eq(wu.run("workoutTrendData()['Barbell Bench Press'].slice(-1)[0].best"),6);
+  wu.run("S().dayTypes['2026-09-29']='Upper A';invalidateProjection()");
+  ok(wu.run("renderLogger('2026-09-29')").includes('Last time, Sep 23: 150 × 6, 6'));
+  eq(wu.run("plannedWarmups('2026-09-29',0)"),2);                                             // another day: the default again
+  // Kept through save → reload, including fields a newer build might add.
+  wu.run("S().sessionLog['"+LD+"'][0].warmup[0].futureField='keep';saveState()");
+  const wuR=app('2026-09-23',JSON.parse(wu.memory.get('caprica_workout_v2')),{warmups:true});
+  eq(wuR.run("S().sessionLog['"+LD+"'][0].warmup[0]"),{weight:'75',reps:10,futureField:'keep'});
+  wuR.run("logWarmup('"+LD+"',0,0,'80',9)"); eq(wuR.run("S().sessionLog['"+LD+"'][0].warmup[0]"),{weight:'80',reps:9,futureField:'keep'});
+  // ＋ / − / Skip: this day only, 0–4, never below a logged warm-up, only before the first working set.
+  const wc=app('2026-09-23',null,{warmups:true}); wc.run("goToDay('"+LD+"');logWarmupCount(1)");
+  eq(wc.run("getPlan('"+LD+"')[0].warmups"),3); eq(wc.run("templateFor('"+LD+"','Upper A')[0].warmups"),undefined);
+  eq(wc.run("[0,1,2].map(w=>warmupSuggest('"+LD+"',0,getPlan('"+LD+"')[0],w).weight)"),['60','90','120']);   // 40 / 60 / 80%
+  ok(wc.el('workout-container').innerHTML.includes('Warm-up 1 of 3'));
+  // Suggestions round to the exercise's step: 155 lb with 3 warm-ups → 40% = 60, 60% = 95 (not 62 / 93).
+  eq(wc.run("getProgression()['Barbell Bench Press'].weight='155';[0,1].map(w=>warmupSuggest('"+LD+"',0,getPlan('"+LD+"')[0],w).weight)"),['60','95']);
+  wc.run("getProgression()['Barbell Bench Press'].weight='150'");
+  wc.run("logWarmupCount(1);logWarmupCount(1)"); eq(wc.run("plannedWarmups('"+LD+"',0)"),4); ok(wc.el('toast').textContent.includes('4 warm-ups is the most'));
+  wc.run("logDone();logDone();logWarmupCount(-1);logWarmupCount(-1);logWarmupCount(-1)");
+  eq(wc.run("plannedWarmups('"+LD+"',0)"),2); ok(wc.el('toast').textContent.includes('Warm-up 2 is logged'));
+  wc.run("logWarmupCount(1);logSkipWarmups()"); eq(wc.run("plannedWarmups('"+LD+"',0)"),2); ok(wc.el('workout-container').innerHTML.includes('Set 1 of 2'));
+  wc.run("logDone();logWarmupCount(1)"); eq(wc.run("plannedWarmups('"+LD+"',0)"),2); ok(wc.el('toast').textContent.includes('Warm-ups come before'));
+  // An exercise with none can have some added; tapping set 1 skips them for good once it's logged.
+  const wz=app('2026-09-23',null,{warmups:true}); wz.run("goToDay('"+LD+"');logGo('"+LD+"',4);logWarmupCount(1)");
+  ok(wz.el('workout-container').innerHTML.includes('Warm-up 1 of 1')); eq(wz.run("loggerDraft('"+LD+"',4).w"),0);
+  wz.run("logPickSet('"+LD+"',4,0)"); ok(wz.el('workout-container').innerHTML.includes('Set 1 of 2')); eq(wz.run("logDraft.w"),undefined);
+  wz.run("logDone()"); eq(wz.run("openWarmup('"+LD+"',4,getPlan('"+LD+"')[4])"),-1);
+  // Bodyweight: the suggestion keeps the label; bad numbers are refused and change nothing.
+  wz.run("logGo('"+LD+"',1);logWarmupCount(1)"); eq(wz.run("loggerDraft('"+LD+"',1).weight"),'BW');
+  const wzB=wz.memory.get('caprica_workout_v2');
+  for (const bad of ["logWarmup('"+LD+"',0,0,'abc',5)","logWarmup('"+LD+"',0,0,'',-1)","logWarmup('"+LD+"',0,4,'',5)","logWarmup('"+LD+"',9,0,'',5)","logWarmup('"+LD+"',0,0,'5000',5)","logWarmup('"+LD+"',0,0.5,'',5)"])
+    eq(wz.run(bad),false,bad);
+  eq(wz.memory.get('caprica_workout_v2'),wzB);
 
   // --- v64: keep the screen on in the logger, 10 minutes after the last tap ---
   const wk=app('2026-09-23');
