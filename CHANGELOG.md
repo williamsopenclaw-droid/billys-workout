@@ -6,6 +6,16 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-29 — v66: Wide and neutral pull-ups as separate exercises
+
+William's request: split Upper A's "Pull-ups (Wide/Neutral)" into two exercises, **2 sets each, back to back** (his choice). Upper A is now: Barbell Bench Press, **Pull-ups (Wide Grip)**, **Pull-ups (Neutral Grip)**, Seated Cable Row, Seated Dumbbell Press, Face Pull, Tricep Pushdown (rope). Both grips already existed in the catalog (v53), so no new exercises were needed.
+
+- **Saved plan choices don't shift.** Slot choices (`planSettings.slots`) are keyed by a slot's position, and inserting a slot would have moved every later choice onto the wrong exercise. `SLOT_KEYS` / `slotKey()` keep the original keys: Upper A is `[0, 1, '1n', 2, 3, 4, 5]`, so Neutral Grip gets the new key `'1n'` and Seated Cable Row is still key `2`. No saved data is rewritten, and an older build reading the same synced settings still agrees. A choice made on the old combined slot now applies to Wide Grip. **Any future inserted slot needs a new key the same way.**
+- **History:** days already logged or edited keep "Pull-ups (Wide/Neutral)" (their pinned plan snapshot), and that history stays under the old name. The two grips start fresh in Trends and "Last time". Only untouched upcoming Upper A days show the pair.
+- Tests that pinned Upper A positions were moved to the new layout (cable row 2→3, etc.), with the stored-key checks left on key `2`, which is the point.
+
+Validation: syntax and 1,571 assertions passed. New tests cover the new template, unique keys per slot, choices saved under the old layout landing on the same exercises with the saved data unchanged, the `'1n'` key being saved and reset, pinned history keeping the combined name, and an untouched day getting the pair. 9 deliberate mutations from a scratch copy of every tracked file (baseline checked first): all caught. Browser check on localhost, fetch stubbed, at 375px: the next Upper A shows both grips, the More plan card lists both, no overflow, no console errors, no sync calls.
+
 ## 2026-12-16 — v65: Warm-up sets in the logger
 
 William's request, with the design he approved: warm-ups on every exercise, sized per muscle group rather than "the first two lifts".

@@ -282,7 +282,7 @@ eq(a.run("Array.from({length:14},(_,i)=>getDayType(addDays('2026-09-21',i)))"),
  ['Upper A','Lower A','Upper B','Lower B','Upper A','Rest','Rest','Lower A','Upper B','Lower B','Upper A','Lower A','Rest','Rest']);
 eq(a.run("getDayType('2026-09-20')"),'Rest');
 eq(a.run("getPlan('2026-09-21').map(e=>[e.exercise,e.sets,e.range])"),[
- ['Barbell Bench Press',2,'6-10'],['Pull-ups (Wide/Neutral)',2,'5-10'],['Seated Cable Row',2,'8-12'],['Seated Dumbbell Press',2,'8-12'],['Face Pull',2,'12-15'],['Tricep Pushdown (rope)',2,'10-15']]);
+ ['Barbell Bench Press',2,'6-10'],['Pull-ups (Wide Grip)',2,'5-10'],['Pull-ups (Neutral Grip)',2,'5-10'],['Seated Cable Row',2,'8-12'],['Seated Dumbbell Press',2,'8-12'],['Face Pull',2,'12-15'],['Tricep Pushdown (rope)',2,'10-15']]);
 // v61: cables are allowed, but every cable exercise in the plan has a replacement that needs no cable.
 ok(a.run("GYM_ROTATION.every(t=>GYM_TEMPLATES[t].every(e=>!/cable|pulldown|pushdown|face pull/i.test(e.exercise) || CABLE_ALTS[e.exercise]))"));
 ok(a.run("Object.values(CABLE_ALTS).every(e=>!/cable|pulldown|pushdown|face pull|leg extension/i.test(e.exercise) && PROGRESSION[e.exercise])"));
@@ -301,13 +301,13 @@ eq(a.run("PROGRESSION['Barbell Bench Press'].weight"),'155');
 a.run("swapExercise('2026-09-21',0,'Dumbbell Bench Press')");
 eq(a.run("PROGRESSION['Barbell Bench Press'].weight"),'150');
 eq(a.run("getPlan('2026-09-21')[0].range"),undefined); // new lift uses its own range, never the old one
-a.run("onRepChange({value:'12'},'2026-09-21',2,0);onRepChange({value:'12'},'2026-09-21',2,1)");
-a.el('weight-step').value='2.5'; a.run("approveIncrease('2026-09-21',2)");
+a.run("onRepChange({value:'12'},'2026-09-21',3,0);onRepChange({value:'12'},'2026-09-21',3,1)");
+a.el('weight-step').value='2.5'; a.run("approveIncrease('2026-09-21',3)");
 eq(a.run("PROGRESSION['Seated Cable Row'].weight"),'177.5');                    // the kept old weight (175) + 2.5
 a.run("onRepChange({value:'10'},'2026-09-21',1,0);onRepChange({value:'10'},'2026-09-21',1,1);approveIncrease('2026-09-21',1)");
-eq(a.run("PROGRESSION['Pull-ups (Wide/Neutral)'].weight"),'BW');
+eq(a.run("PROGRESSION['Pull-ups (Wide Grip)'].weight"),'BW');
 ok(a.memory.get('caprica_workout_v2'));
-eq(a.run("getPlan('2026-09-21').length"),6);
+eq(a.run("getPlan('2026-09-21').length"),7);
 a.run("setFullVolume(true)");
 eq(a.run("S().fullVolumeFrom"),undefined);
 // Misses slide without consuming the sequence.
@@ -346,7 +346,8 @@ const ramp=app('2026-10-05');
 ramp.run("setDayType('2026-09-21','Upper A');onRepChange({value:'8'},'2026-09-21',0,0);setFullVolume(true)");
 eq(ramp.run("getPlan('2026-09-21')[0].sets"),2);
 eq(ramp.run("templateFor('2026-10-05','Upper A')[0].sets"),3);
-eq(ramp.run("templateFor('2026-10-05','Upper A')[3].sets"),2);   // v61: slot 3 (Seated Dumbbell Press) is a 2-set accessory
+eq(ramp.run("templateFor('2026-10-05','Upper A')[4].sets"),2);   // v61: Seated Dumbbell Press (slot 4 since v66) is a 2-set accessory
+eq(ramp.run("templateFor('2026-10-05','Upper A').slice(1,3).map(e=>[e.exercise,e.sets])"),[['Pull-ups (Wide Grip)',2],['Pull-ups (Neutral Grip)',2]]);   // v66: 2 + 2 at full volume
 ramp.run("onRepChange({value:'8'},'2026-10-05',0,0);setFullVolume(false)");
 eq(ramp.run("getPlan('2026-10-05')[0].sets"),3);
 eq(ramp.run("templateFor('2026-10-06','Upper A')[0].sets"),2);
@@ -1658,7 +1659,7 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   const LD='2026-09-23', lgH=()=>lg.el('workout-container').innerHTML;
   lg.run("goToDay('"+LD+"')");
   let h=lgH();
-  for (const t of ['id="logger"','Upper A · 1 of 6<','Barbell Bench Press','Set 1 of 2 · target 6-10','First time logging this one.','id="lg-weight" type="text" inputmode="decimal" value="150"','id="lg-reps" type="text" inputmode="numeric" value="6"','Done · rest','<details class="table-fold">','Exercises'])
+  for (const t of ['id="logger"','Upper A · 1 of 7<','Barbell Bench Press','Set 1 of 2 · target 6-10','First time logging this one.','id="lg-weight" type="text" inputmode="decimal" value="150"','id="lg-reps" type="text" inputmode="numeric" value="6"','Done · rest','<details class="table-fold">','Exercises'])
     ok(h.includes(t),t);
   ok(h.indexOf('id="logger"') < h.indexOf('sheet-header'));                      // the table folds away below
   ok(h.indexOf('Before workout') < h.indexOf('id="logger"'));
@@ -1681,7 +1682,7 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   // The last set finishes the exercise and moves on (pull-ups: bodyweight, no weight stepper).
   lg.run("logDone()");
   eq(lg.run("S().sessionLog['"+LD+"'][0].done"),true); eq(lg.run("loggerIndex('"+LD+"')"),1);
-  h=lgH(); ok(h.includes('Upper A · 2 of 6<')); ok(h.includes('Bodyweight')); ok(!h.includes('id="lg-weight"')); ok(h.includes('✓ Barbell Bench Press'));
+  h=lgH(); ok(h.includes('Upper A · 2 of 7<')); ok(h.includes('Bodyweight')); ok(!h.includes('id="lg-weight"')); ok(h.includes('✓ Barbell Bench Press'));
   // Fix an earlier set: tap its dot, change it, save. No rest for an edit.
   lg.run("restSkip();logPickSet('"+LD+"',0,0)");
   h=lgH(); ok(h.includes('Save set 1')); ok(h.includes('id="lg-reps" type="text" inputmode="numeric" value="8"'));
@@ -1708,7 +1709,7 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   ok(up.run("logGo('"+LD+"',0);renderLogger('"+LD+"')").includes('Every set hit 10 — raise the weight next time?'));
   eq(up.run("getProgression()['Barbell Bench Press'].weight"),'150');             // not raised until approved
   // Finishing every exercise ends the workout: no rest, a toast, all ticked.
-  for (let k=0;k<6;k++) up.run("logGo('"+LD+"',"+k+");while(firstOpenSet('"+LD+"',"+k+",getPlan('"+LD+"')["+k+"])!==-1){logType('reps','8');logDone();}");
+  for (let k=0;k<7;k++) up.run("logGo('"+LD+"',"+k+");while(firstOpenSet('"+LD+"',"+k+",getPlan('"+LD+"')["+k+"])!==-1){logType('reps','8');logDone();}");
   eq(up.run("restTimer"),null); ok(up.el('toast').textContent.includes('Workout done')); ok(up.el('workout-container').innerHTML.includes('All exercises done'));
   ok(up.el('workout-container').innerHTML.includes('Workout finished'));
   // Logging without touching the weight still pins the day (and today's load).
@@ -1736,36 +1737,36 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   eq(g4pd.run("trainingDaysLabel()"),'Tue'); g4pd.run("setTrainingDays([1,2,3,4,5])"); eq(g4pd.run("trainingDaysLabel()"),'Mon–Fri');
   // Cable out: upcoming cable exercises show their replacement; logged days keep what was done.
   const g4cb=app('2026-10-05');
-  g4cb.run("onRepChange({value:'8'},'2026-10-05',2,0)");                           // Mon Oct 5 logged with the cable
+  g4cb.run("onRepChange({value:'8'},'2026-10-05',3,0)");                           // Mon Oct 5 logged with the cable
   g4cb.run("setCableOut(true)");
-  eq(g4cb.run("getPlan('2026-10-05')[2].exercise"),'Seated Cable Row');
+  eq(g4cb.run("getPlan('2026-10-05')[3].exercise"),'Seated Cable Row');
   const g4up=d=>g4cb.run("templateFor('"+d+"','Upper A').map(e=>e.exercise)");
-  eq(g4up('2026-10-12'),['Barbell Bench Press','Pull-ups (Wide/Neutral)','Dumbbell Row (Chest Supported)','Seated Dumbbell Press','Reverse Fly','Overhead Dumbbell Triceps Extension']);
+  eq(g4up('2026-10-12'),['Barbell Bench Press','Pull-ups (Wide Grip)','Pull-ups (Neutral Grip)','Dumbbell Row (Chest Supported)','Seated Dumbbell Press','Reverse Fly','Overhead Dumbbell Triceps Extension']);
   eq(g4cb.run("templateFor('2026-10-12','Lower A')[4].exercise"),'Hanging Leg Raises');
   eq(g4cb.run("templateFor('2026-10-12','Upper B')[1].exercise"),'Chin-ups');
-  eq(g4cb.run("templateFor('2026-10-12','Upper A')[2].range"),'8-12');               // the replacement's own targets
+  eq(g4cb.run("templateFor('2026-10-12','Upper A')[3].range"),'8-12');               // the replacement's own targets
   ok(g4cb.run("renderAdmin()").includes('replaces Seated Cable Row while the cable is out'));
   g4cb.run("switchSection('workout')"); ok(g4cb.el('screen-kicker').textContent.includes('cable out'));
   ok(g4cb.el('workout-container').innerHTML.includes('Plan settings'));
-  g4cb.run("setSlotChoice('Upper A',2,{sets:4})"); eq(g4cb.run("templateFor('2026-10-12','Upper A')[2].sets"),4);   // the replacement keeps your set count
-  g4cb.run("resetSlotChoice('Upper A',2)");
+  g4cb.run("setSlotChoice('Upper A',3,{sets:4})"); eq(g4cb.run("templateFor('2026-10-12','Upper A')[3].sets"),4);   // the replacement keeps your set count
+  g4cb.run("resetSlotChoice('Upper A',3)");
   ok(g4cb.el('workout-container').innerHTML.includes('onclick="openPlanSettings()"'));
   g4cb.run("openPlanSettings()"); eq(g4cb.run("viewState.section"),'admin');
-  g4cb.run("setCableOut(false)"); eq(g4up('2026-10-12')[2],'Seated Cable Row'); eq(g4cb.run("store.gym.planSettings.cableOut"),false);
+  g4cb.run("setCableOut(false)"); eq(g4up('2026-10-12')[3],'Seated Cable Row'); eq(g4cb.run("store.gym.planSettings.cableOut"),false);
   // Standing swaps: a slot's exercise and/or sets from now on; matching the plan clears it.
   const g4sl=app('2026-10-05');
-  eq(g4sl.run("setSlotChoice('Upper A',2,{exercise:'Dumbbell Row'})"),true);
+  eq(g4sl.run("setSlotChoice('Upper A',3,{exercise:'Dumbbell Row'})"),true);
   eq(JSON.parse(g4sl.memory.get('caprica_workout_v2')).store.gym.planSettings.slots['Upper A'][2],{exercise:'Dumbbell Row'});   // saved
-  eq(g4sl.run("templateFor('2026-10-12','Upper A')[2].exercise"),'Dumbbell Row');
-  eq(g4sl.run("templateFor('2026-10-12','Upper A')[2].range"),undefined);             // the catalog's range applies
-  eq(g4sl.run("templateFor('2026-10-12','Upper A')[2].sets"),2);                      // ramp still applies to plan sets
-  g4sl.run("setSlotChoice('Upper A',2,{sets:4})");
-  eq(g4sl.run("templateFor('2026-10-12','Upper A')[2].sets"),4);                      // a chosen count wins over the ramp
+  eq(g4sl.run("templateFor('2026-10-12','Upper A')[3].exercise"),'Dumbbell Row');
+  eq(g4sl.run("templateFor('2026-10-12','Upper A')[3].range"),undefined);             // the catalog's range applies
+  eq(g4sl.run("templateFor('2026-10-12','Upper A')[3].sets"),2);                      // ramp still applies to plan sets
+  g4sl.run("setSlotChoice('Upper A',3,{sets:4})");
+  eq(g4sl.run("templateFor('2026-10-12','Upper A')[3].sets"),4);                      // a chosen count wins over the ramp
   eq(g4sl.run("store.gym.planSettings.slots['Upper A'][2]"),{exercise:'Dumbbell Row',sets:4});
   for (const bad of ["setSlotChoice('Upper Z',0,{sets:3})","setSlotChoice('Upper A',9,{sets:3})","setSlotChoice('Upper A',-1,{sets:3})","setSlotChoice('Upper A',0,{exercise:'Nope'})","setSlotChoice('Upper A',0,{sets:7})","setSlotChoice('Upper A',0,{sets:'3'})","setSlotChoice('Upper A',0,null)"]) eq(g4sl.run(bad),false,bad);
-  g4sl.run("setSlotChoice('Upper A',2,{exercise:'Seated Cable Row'})");             // back to the plan's exercise
+  g4sl.run("setSlotChoice('Upper A',3,{exercise:'Seated Cable Row'})");             // back to the plan's exercise
   eq(g4sl.run("store.gym.planSettings.slots['Upper A'][2]"),{sets:4});
-  g4sl.run("setSlotChoice('Upper A',2,{sets:3})"); eq(g4sl.run("store.gym.planSettings.slots['Upper A']"),undefined);
+  g4sl.run("setSlotChoice('Upper A',3,{sets:3})"); eq(g4sl.run("store.gym.planSettings.slots['Upper A']"),undefined);
   // A chosen cable exercise also gives way while the cable is out.
   g4sl.run("setSlotChoice('Upper B',4,{exercise:'Cable Curl'});setCableOut(true)");
   eq(g4sl.run("templateFor('2026-10-12','Upper B')[4].exercise"),'Dumbbell Curl');
@@ -1782,9 +1783,9 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   const g4pc=app('2026-10-05');
   g4pc.run("switchSection('admin')"); let g4pch=g4pc.el('workout-container').innerHTML;
   ok(g4pch.indexOf('Workout plan (Gym)') < g4pch.indexOf('☁️ Sync'));
-  eq((g4pch.match(/class="plan-slot"/g)||[]).length,23); ok(g4pch.includes('aria-pressed="true">Mon')); ok(g4pch.includes('aria-pressed="false">Sat'));
-  g4pc.run("openSlotEditor('Upper A',2)"); let g4mh=g4pc.el('modal').innerHTML;
-  ok(g4mh.includes('Upper A · exercise 3')); ok(g4mh.includes('Plan: Seated Cable Row · 3 sets')); ok(!g4mh.includes('Reset to plan'));
+  eq((g4pch.match(/class="plan-slot"/g)||[]).length,24); ok(g4pch.includes('aria-pressed="true">Mon')); ok(g4pch.includes('aria-pressed="false">Sat'));
+  g4pc.run("openSlotEditor('Upper A',3)"); let g4mh=g4pc.el('modal').innerHTML;
+  ok(g4mh.includes('Upper A · exercise 4')); ok(g4mh.includes('Plan: Seated Cable Row · 3 sets')); ok(!g4mh.includes('Reset to plan'));
   g4pc.run("slotPick(_slotEdit.names.indexOf('Dumbbell Row (Chest Supported)'));slotSets(1)");
   eq(g4pc.run("store.gym.planSettings.slots['Upper A'][2]"),{exercise:'Dumbbell Row (Chest Supported)',sets:4});
   ok(g4pc.el('modal').innerHTML.includes('Reset to plan')); ok(g4pc.el('workout-container').innerHTML.includes('<i>changed</i>'));
@@ -1792,16 +1793,16 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   g4pc.el('toast').textContent=''; g4pc.run("slotPick(9999)"); eq(g4pc.el('toast').textContent,''); eq(g4pc.run("store.gym.planSettings.slots['Upper A']"),undefined);
   // Exercise settings on a workout day: "Just this day" (default) or "From now on".
   const g4fs2=app('2026-10-05');
-  g4fs2.run("openExerciseModal('2026-10-05',2)"); ok(g4fs2.el('modal').innerHTML.includes('From now on (Upper A)'));
-  g4fs2.run("swapExercise('2026-10-05',2,'Dumbbell Row')");
-  eq(g4fs2.run("getPlan('2026-10-05')[2].exercise"),'Dumbbell Row'); eq(g4fs2.run("slotChoice('Upper A',2)"),null);
+  g4fs2.run("openExerciseModal('2026-10-05',3)"); ok(g4fs2.el('modal').innerHTML.includes('From now on (Upper A)'));
+  g4fs2.run("swapExercise('2026-10-05',3,'Dumbbell Row')");
+  eq(g4fs2.run("getPlan('2026-10-05')[3].exercise"),'Dumbbell Row'); eq(g4fs2.run("slotChoice('Upper A',3)"),null);
   g4fs2.run("openExerciseModal('2026-10-06',3);setSwapScope('2026-10-06',3,'plan');swapExercise('2026-10-06',3,'Hip Thrust')");
   eq(g4fs2.run("slotChoice('Lower A',3)"),{exercise:'Hip Thrust'}); eq(g4fs2.run("getPlan('2026-10-06')[3].exercise"),'Hip Thrust');
   g4fs2.run("openExerciseModal('2026-10-05',1)"); eq(g4fs2.run("window._swapScope"),'day');   // each exercise starts on "Just this day"
   // --- v62: Today lists every exercise; quick feeling check before and after ---
   const fl=app('2026-10-05');                                                   // Mon, Upper A, nothing logged
   fl.run("switchSection('today')"); let flh=fl.el('workout-container').innerHTML;
-  eq((flh.match(/class="td-lift[ "]/g)||[]).length,6);
+  eq((flh.match(/class="td-lift[ "]/g)||[]).length,7);
   for (const t of ['Tricep Pushdown (rope)','Face Pull','2 sets × 12-15','>175<small> lb</small>']) ok(flh.includes(t),t);
   ok(flh.includes('onclick="openFeelPrompt(\'2026-10-05\',\'start\')"'));
   const flBefore=fl.memory.get('caprica_workout_v2');
@@ -1936,10 +1937,10 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   // --- v65: warm-up sets ---
   // Defaults: 2 on the first heavy compound for a muscle, 1 on a later compound for that muscle, else 0.
   const wu=app('2026-09-23',null,{warmups:true});
-  eq(wu.run("[0,1].map(k=>plannedWarmups('"+LD+"',k))"),[2,0]);                             // bench 2, pull-ups (bodyweight) 0
-  eq(wu.run("[4,5].map(k=>plannedWarmups('"+LD+"',k))"),[0,0]);                             // face pull, pushdown: not compound
+  eq(wu.run("[0,1,2].map(k=>plannedWarmups('"+LD+"',k))"),[2,0,0]);                         // bench 2, both pull-ups (bodyweight) 0
+  eq(wu.run("[5,6].map(k=>plannedWarmups('"+LD+"',k))"),[0,0]);                             // face pull, pushdown: not compound
   eq(wu.run("defaultWarmups('"+LD+"',1,{muscle:'Back',exercise:'Mystery Row'},[])"),0);       // no weight known → 0
-  eq(wu.run("defaultWarmups('"+LD+"',2,getPlan('"+LD+"')[2],getPlan('"+LD+"'))"),1);           // back already worked by pull-ups
+  eq(wu.run("defaultWarmups('"+LD+"',3,getPlan('"+LD+"')[3],getPlan('"+LD+"'))"),1);           // cable row: back already worked by pull-ups
   eq(wu.run("defaultWarmups('"+LD+"',0,{muscle:'Back',exercise:'Seated Cable Row'},[])"),2);
   for (const n of ['Band Chest Press','Glute Bridge (band)','Barbell Curl','Plank','Leg Extension','Band Squat','Band Row','Band Deadlift','Single-Leg Deadlift (band)','Band Split Squat']) eq(wu.run("isCompoundLift("+JSON.stringify(n)+")"),false);
   for (const n of ['Barbell Back Squat','Romanian Deadlift','Lat Pulldown','Dumbbell Row','Hip Thrust','Dumbbell Reverse Lunge','Incline Barbell Press']) eq(wu.run("isCompoundLift("+JSON.stringify(n)+")"),true);
@@ -1997,16 +1998,50 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   wc.run("logWarmupCount(1);logSkipWarmups()"); eq(wc.run("plannedWarmups('"+LD+"',0)"),2); ok(wc.el('workout-container').innerHTML.includes('Set 1 of 2'));
   wc.run("logDone();logWarmupCount(1)"); eq(wc.run("plannedWarmups('"+LD+"',0)"),2); ok(wc.el('toast').textContent.includes('Warm-ups come before'));
   // An exercise with none can have some added; tapping set 1 skips them for good once it's logged.
-  const wz=app('2026-09-23',null,{warmups:true}); wz.run("goToDay('"+LD+"');logGo('"+LD+"',4);logWarmupCount(1)");
-  ok(wz.el('workout-container').innerHTML.includes('Warm-up 1 of 1')); eq(wz.run("loggerDraft('"+LD+"',4).w"),0);
-  wz.run("logPickSet('"+LD+"',4,0)"); ok(wz.el('workout-container').innerHTML.includes('Set 1 of 2')); eq(wz.run("logDraft.w"),undefined);
-  wz.run("logDone()"); eq(wz.run("openWarmup('"+LD+"',4,getPlan('"+LD+"')[4])"),-1);
+  const wz=app('2026-09-23',null,{warmups:true}); wz.run("goToDay('"+LD+"');logGo('"+LD+"',5);logWarmupCount(1)");
+  ok(wz.el('workout-container').innerHTML.includes('Warm-up 1 of 1')); eq(wz.run("loggerDraft('"+LD+"',5).w"),0);
+  wz.run("logPickSet('"+LD+"',5,0)"); ok(wz.el('workout-container').innerHTML.includes('Set 1 of 2')); eq(wz.run("logDraft.w"),undefined);
+  wz.run("logDone()"); eq(wz.run("openWarmup('"+LD+"',5,getPlan('"+LD+"')[5])"),-1);
   // Bodyweight: the suggestion keeps the label; bad numbers are refused and change nothing.
   wz.run("logGo('"+LD+"',1);logWarmupCount(1)"); eq(wz.run("loggerDraft('"+LD+"',1).weight"),'BW');
   const wzB=wz.memory.get('caprica_workout_v2');
   for (const bad of ["logWarmup('"+LD+"',0,0,'abc',5)","logWarmup('"+LD+"',0,0,'',-1)","logWarmup('"+LD+"',0,4,'',5)","logWarmup('"+LD+"',9,0,'',5)","logWarmup('"+LD+"',0,0,'5000',5)","logWarmup('"+LD+"',0,0.5,'',5)"])
     eq(wz.run(bad),false,bad);
   eq(wz.memory.get('caprica_workout_v2'),wzB);
+
+  // --- v66: Upper A's combined pull-up is now Wide Grip + Neutral Grip, 2 sets each ---
+  const pu=app('2026-10-05');
+  eq(pu.run("GYM_TEMPLATES['Upper A'].map(e=>[e.exercise,e.sets,e.range])").slice(0,4),
+     [['Barbell Bench Press',3,'6-10'],['Pull-ups (Wide Grip)',2,'5-10'],['Pull-ups (Neutral Grip)',2,'5-10'],['Seated Cable Row',3,'8-12']]);
+  ok(pu.run("GYM_ROTATION.every(t=>GYM_TEMPLATES[t].every(e=>e.exercise!=='Pull-ups (Wide/Neutral)'))"));
+  ok(pu.run("GYM_TEMPLATES['Upper A'][2].cue").includes('Palms facing each other'));
+  // Slot keys: one per template slot, all different; types without a map use positions.
+  ok(pu.run("Object.entries(SLOT_KEYS).every(([t,m])=>m.length===GYM_TEMPLATES[t].length && new Set(m.map(String)).size===m.length)"));
+  eq(pu.run("GYM_TEMPLATES['Upper A'].map((_,k)=>slotKey('Upper A',k))"),[0,1,'1n',2,3,4,5]); eq(pu.run("slotKey('Upper B',3)"),3);
+  // Choices saved before the split keep pointing at the same exercises, with no rewrite of the saved data.
+  const puSeed=app('2026-10-05');   // a save from before the split: slot 1 = combined pull-up, 2 = cable row, 4 = face pull
+  puSeed.run("store.gym.planSettings={slots:{'Upper A':{1:{sets:4},2:{exercise:'Dumbbell Row'},4:{sets:3}}}};saveState()");
+  const puA=app('2026-10-05',JSON.parse(puSeed.memory.get('caprica_workout_v2'))); const puBefore=JSON.stringify(puA.run("store.gym.planSettings"));
+  ok(puBefore.includes('"Dumbbell Row"'));
+  eq(puA.run("templateFor('2026-10-12','Upper A').map(e=>[e.exercise,e.sets])"),
+     [['Barbell Bench Press',2],['Pull-ups (Wide Grip)',4],['Pull-ups (Neutral Grip)',2],['Dumbbell Row',2],['Seated Dumbbell Press',2],['Face Pull',3],['Tricep Pushdown (rope)',2]]);
+  eq(JSON.stringify(puA.run("store.gym.planSettings")),puBefore);
+  // The new Neutral slot saves under its own key, and resets cleanly.
+  puA.run("setSlotChoice('Upper A',2,{sets:3})");
+  eq(puA.run("store.gym.planSettings.slots['Upper A']['1n']"),{sets:3}); eq(puA.run("templateFor('2026-10-12','Upper A')[2].sets"),3);
+  eq(puA.run("store.gym.planSettings.slots['Upper A'][1]"),{sets:4});                       // Wide's choice untouched
+  puA.run("resetSlotChoice('Upper A',2)"); eq(puA.run("store.gym.planSettings.slots['Upper A']['1n']"),undefined);
+  puA.run("setSlotChoice('Upper A',3,{exercise:'Seated Cable Row'})"); eq(puA.run("store.gym.planSettings.slots['Upper A'][2]"),undefined);   // back to plan: key 2 cleared
+  puA.run("openSlotEditor('Upper A',2)"); ok(puA.el('modal').innerHTML.includes('Plan: Pull-ups (Neutral Grip) · 2 sets'));
+  // A day already logged with the combined pull-up keeps it; untouched days get the new pair.
+  const puH=app('2026-10-05'); puH.run("onRepChange({value:'7'},'2026-10-05',1,0)");
+  eq(puH.run("getPlan('2026-10-05').length"),7);                                             // pinned with today's layout
+  puH.run("S().dayTypes['2026-09-28']='Upper A';S().dayPlans['2026-09-28']=[{muscle:'Chest',exercise:'Barbell Bench Press',sets:3},{muscle:'Back',exercise:'Pull-ups (Wide/Neutral)',sets:3}];S().sessionLog['2026-09-28']=[{reps:[8]},{reps:[7,6,6]}];invalidateProjection()");
+  eq(puH.run("getPlan('2026-09-28').map(e=>e.exercise)"),['Barbell Bench Press','Pull-ups (Wide/Neutral)']);
+  eq(puH.run("getPreviousStats('Pull-ups (Wide/Neutral)','2026-10-12').reps"),[7,6,6]);       // old history stays under its own name
+  const puNext=puH.run("Array.from({length:14},(_,i)=>addDays('2026-10-06',i)).find(d=>getDayType(d)==='Upper A')");
+  ok(!puH.run("S().dayPlans['"+puNext+"']"));                                                    // untouched…
+  eq(puH.run("getPlan('"+puNext+"').slice(1,3).map(e=>e.exercise)"),['Pull-ups (Wide Grip)','Pull-ups (Neutral Grip)']);   // …so it gets the pair
 
   // --- v64: keep the screen on in the logger, 10 minutes after the last tap ---
   const wk=app('2026-09-23');

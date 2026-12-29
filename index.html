@@ -854,7 +854,9 @@ const gymExercise = (exercise, sets, range, top, increment, cue) => ({
 const GYM_TEMPLATES = {
   'Upper A': [
     gymExercise('Barbell Bench Press',3,'6-10',10,5,'Use rack safeties. Leave 2–3 reps in reserve.'),
-    gymExercise('Pull-ups (Wide/Neutral)',3,'5-10',10,0,'Bodyweight. Stop 2 reps before failure; fewer reps on later sets are fine.'),
+    // v66: the combined 'Pull-ups (Wide/Neutral)' is now two exercises (William, 2026-12-29).
+    gymExercise('Pull-ups (Wide Grip)',2,'5-10',10,0,'Wide overhand grip, bodyweight. Stop 2 reps before failure; fewer reps on later sets are fine.'),
+    gymExercise('Pull-ups (Neutral Grip)',2,'5-10',10,0,'Palms facing each other, bodyweight. Stop 2 reps before failure; fewer reps on later sets are fine.'),
     gymExercise('Seated Cable Row',3,'8-12',12,5,'Sit tall and pull to your lower ribs. Pause briefly; don’t lean back to move the weight.'),
     gymExercise('Seated Dumbbell Press',2,'8-12',12,2.5,'Back supported on the bench. Weight is per dumbbell.'),
     gymExercise('Face Pull',2,'12-15',15,5,'Rope at face height. Pull toward your eyes with elbows high; light and controlled.'),
@@ -911,9 +913,16 @@ function trainingDays(){
   return GYM_DEFAULT_DAYS.slice();
 }
 function cableOut(){ return planSettings().cableOut === true; }
+// Saved slot choices are keyed by each slot's ORIGINAL position. v66 split
+// Upper A's combined pull-up into Wide + Neutral; the new Neutral slot gets
+// its own key '1n' so every choice saved before still points at the same
+// exercise, with no data rewrite (older builds reading the same synced
+// settings agree). A new slot added later needs a new key the same way.
+const SLOT_KEYS = { 'Upper A': [0, 1, '1n', 2, 3, 4, 5] };
+function slotKey(type, k){ const m = SLOT_KEYS[type]; return m ? m[k] : k; }
 function slotChoice(type, k){
   const s = planSettings().slots;
-  const c = s && s[type] && s[type][k];
+  const c = s && s[type] && s[type][slotKey(type, k)];
   return c && typeof c === 'object' ? c : null;
 }
 function validSets(n){ return Number.isInteger(n) && n >= 1 && n <= 6; }
@@ -964,18 +973,20 @@ function setSlotChoice(type, k, choice){
   const ps = planSettingsEdit();
   const slots = ps.slots = (ps.slots && typeof ps.slots === 'object') ? ps.slots : {};
   const forType = slots[type] = Object.assign({}, slots[type]);
-  const c = Object.assign({}, forType[k]);
+  const key = slotKey(type, k);
+  const c = Object.assign({}, forType[key]);
   if (choice.exercise !== undefined){ if (choice.exercise === base.exercise) delete c.exercise; else c.exercise = choice.exercise; }
   if (choice.sets !== undefined){ if (choice.sets === base.sets) delete c.sets; else c.sets = choice.sets; }
-  if (Object.keys(c).length) forType[k] = c; else delete forType[k];
+  if (Object.keys(c).length) forType[key] = c; else delete forType[key];
   if (!Object.keys(forType).length) delete slots[type];
   saveState();
   return true;
 }
 function resetSlotChoice(type, k){
   const s = planSettings().slots;
-  if (!s || !s[type] || !s[type][k]) return;
-  delete s[type][k];
+  const key = slotKey(type, k);
+  if (!s || !s[type] || !s[type][key]) return;
+  delete s[type][key];
   if (!Object.keys(s[type]).length) delete s[type];
   saveState();
 }
@@ -1162,7 +1173,7 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v65';
+const APP_VERSION = 'v66';
 // v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
 const SECTIONS = ['today', 'workout', 'food', 'admin'];
 // calView: the Calendar tab's week list or month grid (per device, like the tab).
