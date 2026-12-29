@@ -2068,6 +2068,71 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   // With the cable out, Face Pull's slot shows the new name.
   rf.run("setCableOut(true)"); eq(rf.run("templateFor('2026-10-12','Upper A')[5].exercise"),'Dumbbell Reverse Fly');
 
+  // --- v67: add your own exercise ---
+  eq(app().run("['8-12','10',' 8 - 12 ','30-60 sec','8-12 / Leg','12-15 / side'].map(v=>parseOwnRange(v))"),
+     [{range:'8-12',top:12},{range:'10',top:10},{range:'8-12',top:12},{range:'30-60 sec',top:60},{range:'8-12 / leg',top:12},{range:'12-15 / side',top:15}]);
+  eq(app().run("['','abc','12-8','0','8-400','8-12 reps'].map(v=>parseOwnRange(v))"),[null,null,null,null,null,null]);
+  const own=app('2026-10-05');
+  own.run("openAddExercise('2026-10-05')"); let ownh=own.el('modal').innerHTML;
+  ok(ownh.includes('<div id="own-ex" style="display:none">')); ok(ownh.includes('id="own-name"')); ok(ownh.includes('onchange="ownExToggle()"'));
+  ok(own.el('add-exercise').innerHTML.endsWith('<option value="__own__">＋ Add your own…</option>'));
+  own.el('add-exercise').value='__own__'; own.run("ownExToggle()"); eq(own.el('own-ex').style.display,'');
+  // Add sheet: a new Shoulders exercise, saved, listed, and on the day.
+  const ownLen=own.run("getPlan('2026-10-05').length");
+  own.el('add-group').value='Shoulders'; own.el('own-name').value='  Cable   Y Raise '; own.el('own-range').value='12-15';
+  own.run("doAddExercise('2026-10-05')");
+  eq(own.run("getPlan('2026-10-05').length"),ownLen+1); eq(own.run("getPlan('2026-10-05')["+ownLen+"]"),{muscle:'Shoulders',exercise:'Cable Y Raise',sets:3});
+  eq(own.run("PROGRESSION['Cable Y Raise']"),{group:'Shoulders',range:'12-15',top:15,weight:'',custom:true});
+  ok(own.run("EX_BY_GROUP['Shoulders']").includes('Cable Y Raise')); ok(own.el('toast').textContent.includes('Added: Cable Y Raise'));
+  // It survives a reload (and a sync, which reloads) and shows in the plan's slot picker.
+  const ownR=app('2026-10-05',JSON.parse(own.memory.get('caprica_workout_v2')));
+  eq(ownR.run("PROGRESSION['Cable Y Raise'].custom"),true); ok(ownR.run("EX_BY_GROUP['Shoulders']").includes('Cable Y Raise'));
+  ownR.run("openSlotEditor('Upper A',4)"); ok(ownR.run("_slotEdit.names").includes('Cable Y Raise'));
+  ok(!ownR.run("EX_BY_GROUP['Deltoids']").includes('Reverse Fly'));                                // the rebuild still hides retired names
+  // Checks: nothing is added on a bad entry.
+  const ownKeys=()=>own.run("Object.keys(PROGRESSION).length"), k0=ownKeys(), p0=own.run("getPlan('2026-10-05').length");
+  for (const [nm,rg,why] of [['','8-12','Give it a name'],['X','8-12','Give it a name'],['x'.repeat(41),'8-12','Give it a name'],['Good Name','lots','Rep target like'],['=HYPERLINK(1)','8-12','Start the name with'],['-Dips','8-12','Start the name with'],['reverse fly','8-12','used by an old exercise']]){
+    own.run("openAddExercise('2026-10-05')"); own.el('add-group').value='Chest'; own.el('add-exercise').value='__own__';
+    own.el('own-name').value=nm; own.el('own-range').value=rg; own.run("doAddExercise('2026-10-05')");
+    ok(own.el('toast').textContent.includes(why),nm+' → '+own.el('toast').textContent); eq(ownKeys(),k0); eq(own.run("getPlan('2026-10-05').length"),p0);
+  }
+  own.run("openAddExercise('2026-10-05')"); own.el('add-group').value='Nope'; own.el('add-exercise').value='__own__'; own.el('own-name').value='Thing'; own.el('own-range').value='8';
+  own.run("doAddExercise('2026-10-05')"); ok(own.el('toast').textContent.includes('Pick a muscle group')); eq(ownKeys(),k0);
+  // A name that already exists (any case) is simply used, not duplicated.
+  own.el('add-group').value='Deltoids'; own.el('own-name').value='face PULL'; own.run("doAddExercise('2026-10-05')");
+  eq(ownKeys(),k0); eq(own.run("getPlan('2026-10-05').slice(-1)[0].exercise"),'Face Pull');
+  // Bodyweight, and awkward characters: stored as typed, escaped everywhere they show.
+  own.run("openAddExercise('2026-10-05')"); own.el('add-group').value='Chest'; own.el('add-exercise').value='__own__';
+  own.el('own-name').value="Bob's <b>Dip</b> \\ x"; own.el('own-range').value='6-10'; own.el('own-bw').checked=true; own.run("doAddExercise('2026-10-05')");
+  const odd="Bob's <b>Dip</b> \\ x"; eq(own.run("PROGRESSION["+JSON.stringify(odd)+"].weight"),'BW');
+  own.run("updateAddExercises()"); ok(!own.el('add-exercise').innerHTML.includes('<b>')); ok(own.el('add-exercise').innerHTML.includes('Bob&#39;s &lt;b&gt;Dip&lt;/b&gt;') || own.el('add-exercise').innerHTML.includes("Bob's &lt;b&gt;Dip&lt;/b&gt;"));
+  const oddIdx=own.run("getPlan('2026-10-05').length-1");
+  own.run("openExerciseModal('2026-10-05',"+oddIdx+")"); ownh=own.el('modal').innerHTML; ok(!ownh.includes('<b>Dip'));
+  const chip=ownh.match(/onclick="(swapExercise\('2026-10-05',\d+,'Bob[^"]*)"/);
+  ok(chip); eq(new Function('swapExercise','return '+chip[1].replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'))((d,i,n)=>n),odd);
+  ok(own.run("renderLogger('2026-10-05')").length>0); ok(!own.run("renderDay('2026-10-05',true,true)").includes('<b>Dip'));
+  // Swap list: "＋ Add your own…" makes one and swaps to it; "From now on" also changes the plan.
+  own.run("openExerciseModal('2026-10-05',4)"); ok(own.el('modal').innerHTML.includes('onclick="openOwnExercise(\'2026-10-05\',4)">＋ Add your own…'));
+  own.run("setSwapScope('2026-10-05',4,'plan');openOwnExercise('2026-10-05',4)"); ownh=own.el('modal').innerHTML;
+  ok(ownh.includes('Replaces Seated Dumbbell Press on')); ok(ownh.includes('and from now on')); ok(ownh.includes('<option value="Shoulders" selected>'));
+  ok(ownh.includes('<div id="own-ex">'));
+  own.el('add-group').value='Shoulders'; own.el('own-name').value='Landmine Press'; own.el('own-range').value='8-12'; own.el('own-bw').checked=false;
+  own.run("saveOwnExercise('2026-10-05',4)");
+  eq(own.run("getPlan('2026-10-05')[4].exercise"),'Landmine Press'); eq(own.run("slotChoice('Upper A',4)"),{exercise:'Landmine Press'});
+  eq(own.run("templateFor('2026-10-12','Upper A')[4].exercise"),'Landmine Press'); ok(own.el('toast').textContent.includes('Added Landmine Press'));
+  own.run("openOwnExercise('2026-10-05',4)"); own.el('own-name').value='nope'; own.el('own-range').value='bad';
+  own.run("saveOwnExercise('2026-10-05',4)"); eq(own.run("getPlan('2026-10-05')[4].exercise"),'Landmine Press');   // refused: no swap
+  // A custom workout's add sheet takes one too.
+  own.run("S().customTypes={'Home day':[]};window._ctEditing='Home day';openAddToTemplate()");
+  own.el('add-group').value='Back'; own.el('add-exercise').value='__own__'; own.el('own-name').value='Towel Row'; own.el('own-range').value='10-15'; own.el('own-bw').checked=true;
+  own.run("doAddToTemplate()"); eq(own.run("S().customTypes['Home day']"),[{muscle:'Back',exercise:'Towel Row',sets:3}]);
+  // Travel mode keeps its own list.
+  own.run("switchMode('travel')"); own.run("openAddExercise('2026-10-06')");
+  own.el('add-group').value='Back'; own.el('add-exercise').value='__own__'; own.el('own-name').value='Door Row'; own.el('own-range').value='10-15'; own.el('own-bw').checked=false;
+  eq(own.run("addCustomExercise('Back','Door Row','10-15',false).name"),'Door Row');
+  ok(own.run("TRAVEL_PROGRESSION['Door Row'].custom")); eq(own.run("PROGRESSION['Door Row']"),undefined); ok(own.run("TRAVEL_EX_BY_GROUP['Back']").includes('Door Row'));
+  const ownT=app('2026-10-05',JSON.parse(own.memory.get('caprica_workout_v2'))); ok(ownT.run("TRAVEL_EX_BY_GROUP['Back']").includes('Door Row'));
+
   // --- v64: keep the screen on in the logger, 10 minutes after the last tap ---
   const wk=app('2026-09-23');
   wk.run("var wkLog=[];document.visibilityState='visible';navigator.wakeLock={request(t){const l={type:t,released:false,ls:[],addEventListener(e,f){this.ls.push(f)},release(){this.released=true;wkLog.push('release');this.ls.forEach(f=>f())}};wkLog.push('request:'+t);return Promise.resolve(l)}}");

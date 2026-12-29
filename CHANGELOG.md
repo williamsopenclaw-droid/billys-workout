@@ -16,6 +16,18 @@ William's request. **William is batching changes before the next deploy to save 
 
 Validation: syntax and 1,591 assertions passed. 9 deliberate mutations from a scratch copy of every tracked file (baseline checked first): all caught after a redundant `typeof` guard found by the first run was removed.
 
+### Also in v67: add your own exercise
+
+William's request: pick a muscle group, then **＋ Add your own…** at the end of that group's list.
+
+- **Where:** the Add Exercise sheet (day editor) and the custom-workout "Add to …" sheet, as the last option of the Exercise dropdown (the name / rep target / bodyweight fields appear when it's picked). The Exercise settings swap list also has a **＋ Add your own…** chip, which opens a sheet with the muscle group preset, then swaps to the new exercise (respecting "Just this day / From now on").
+- **Stored** in the current mode's progression (`PROGRESSION` or `TRAVEL_PROGRESSION`) as `{group, range, top, weight: '' | 'BW', custom: true}`. That's already saved wholesale, synced, backed up and restored, so no new storage is needed. `buildExByGroup()` now runs after loading saved data, so custom exercises appear in every picker for their group (and retired names stay hidden).
+- **Checks** (`addCustomExercise`): the group must exist; the name is 2–40 characters with spaces collapsed and control characters dropped; it can't start with `= + - @` (no spreadsheet formulas in the CSV); a name that already exists (any case) is just used, not duplicated; a retired name is refused; the rep target must be `8-12`, `10`, `30-60 sec` or `8-12 / leg|arm|side` (`parseOwnRange`). Nothing is added on a bad entry.
+- Names are user text, so they're escaped everywhere. This fixed the Add sheet's option list, which printed names raw.
+- Not built: editing or deleting a custom exercise. They stay in the list once made.
+
+Validation: 1,656 assertions; 18 deliberate mutations, all caught. Browser check at 375px on localhost (fetch stubbed, no sync code): picking "＋ Add your own…" shows the fields, Add puts the new exercise on the day and in saved data, it appears in the group's swap list, and the swap-list path replaces the slot. No overflow, no console errors, no sync calls.
+
 ## 2026-12-29 — v66: Wide and neutral pull-ups as separate exercises
 
 William's request: split Upper A's "Pull-ups (Wide/Neutral)" into two exercises, **2 sets each, back to back** (his choice). Upper A is now: Barbell Bench Press, **Pull-ups (Wide Grip)**, **Pull-ups (Neutral Grip)**, Seated Cable Row, Seated Dumbbell Press, Face Pull, Tricep Pushdown (rope). Both grips already existed in the catalog (v53), so no new exercises were needed.

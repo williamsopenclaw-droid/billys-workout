@@ -579,6 +579,9 @@ body{font-family:Barlow,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sa
 .lg-step input:focus{outline:2px solid var(--accent);border-radius:12px}
 .lg-step span{font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--muted)}
 .lg-done{display:block;width:100%;height:68px;margin-top:6px;border:none;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
+.swap-own{border-style:dashed;color:var(--accent)}
+.own-bw{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:var(--text);font-size:15px}
+.own-bw input{width:20px;height:20px}
 .lg-awake{display:block;margin-top:2px;font-size:12px;color:var(--muted);letter-spacing:0;text-transform:none}
 .lg-awake:empty{display:none}
 .lg-dots button.warm{width:30px}
@@ -771,12 +774,16 @@ const RENAMED_FROM = { 'Dumbbell Reverse Fly': 'Reverse Fly' };   // new → old
 function pickable(names){ return names.filter(n => !RETIRED_NAMES.has(n)); }
 
 const EX_BY_GROUP = {};
-for(const [name,data] of Object.entries(PROGRESSION)){
-  if (RETIRED_NAMES.has(name)) continue;
-  const g = data.group;
-  if(!EX_BY_GROUP[g]) EX_BY_GROUP[g]=[];
-  EX_BY_GROUP[g].push(name);
+// Rebuilt after loading saved data, because exercises William adds himself
+// (v67, `custom: true`) live in the saved progression, not in this file.
+function buildExByGroup(prog, out){
+  Object.keys(out).forEach(g => delete out[g]);
+  for (const [name, data] of Object.entries(prog)){
+    if (RETIRED_NAMES.has(name) || !data || typeof data.group !== 'string') continue;
+    (out[data.group] = out[data.group] || []).push(name);
+  }
 }
+buildExByGroup(PROGRESSION, EX_BY_GROUP);
 
 // Travel mode — resistance band & bodyweight exercises (unchanged)
 const TRAVEL_PROGRESSION = {
@@ -1652,6 +1659,8 @@ function loadState(){
       PROGRESSION[nu] = Object.assign({}, PROGRESSION[nu], { weight: was.weight });
   });
   if (data.travelProgression) Object.assign(TRAVEL_PROGRESSION, data.travelProgression);
+  buildExByGroup(PROGRESSION, EX_BY_GROUP);
+  buildExByGroup(TRAVEL_PROGRESSION, TRAVEL_EX_BY_GROUP);
   if (data.workoutMode)       workoutMode = data.workoutMode;
   // A v36–v37 blob's synced viewState is only a fallback for the first load
   // after upgrading; this device's own prefs (read above) win.
@@ -3063,6 +3072,7 @@ function openExerciseModal(ds, i){
     h += '<div class="swap-chip' + (n === ex.exercise ? ' selected' : '') + '"'
        + ' onclick="swapExercise(\'' + ds + '\',' + i + ',\'' + q(n) + '\')">' + esc(n) + '</div>';
   });
+  h += '<div class="swap-chip swap-own" onclick="openOwnExercise(\'' + ds + '\',' + i + ')">＋ Add your own…</div>';
   h += '</div></div>';
 
   h += '<div class="form-group"><label class="form-label">Sets</label><div class="sets-controls">';
@@ -3075,6 +3085,70 @@ function openExerciseModal(ds, i){
 
   document.getElementById('modal').innerHTML = h;
   document.getElementById('modal-overlay').classList.add('show');
+}
+
+// ---- Your own exercises (v67) ----
+// Saved in the current mode's progression with `custom: true`, so they sync,
+// back up and restore like everything else, and appear in every picker for
+// their muscle group. Names are user text: always esc() / q() on render.
+const OWN_EX = '__own__';
+function ownExFields(group){
+  let h = '<div id="own-ex"' + (group ? '' : ' style="display:none"') + '>';
+  if (group){
+    const groups = Object.keys(getExByGroup()).sort();
+    h += '<div class="form-group"><label class="form-label">Muscle group</label><select class="form-select" id="add-group">'
+      + groups.map(g => '<option value="' + esc(g) + '"' + (g === group ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></div>';
+  }
+  h += '<div class="form-group"><label class="form-label" for="own-name">Exercise name</label>'
+    + '<input class="form-input" id="own-name" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Cable Y Raise"></div>';
+  h += '<div class="form-group"><label class="form-label" for="own-range">Rep target</label>'
+    + '<input class="form-input" id="own-range" type="text" maxlength="20" value="8-12" placeholder="8-12, 10, 30-60 sec, 8-12 / leg"></div>';
+  h += '<label class="own-bw"><input type="checkbox" id="own-bw"> Bodyweight (no weight to track)</label>';
+  return h + '</div>';
+}
+// "8-12", "10", "30-60 sec", "8-12 / leg" → { range, top }, else null.
+function parseOwnRange(v){
+  const m = String(v == null ? '' : v).trim().match(/^(\d{1,3})(?:\s*-\s*(\d{1,3}))?(\s*sec)?(?:\s*\/\s*(leg|arm|side))?$/i);
+  if (!m) return null;
+  const lo = +m[1], hi = m[2] ? +m[2] : lo;
+  if (lo < 1 || hi < lo || hi > 300) return null;
+  return { range: (m[2] ? lo + '-' + hi : String(lo)) + (m[3] ? ' sec' : '') + (m[4] ? ' / ' + m[4].toLowerCase() : ''), top: hi };
+}
+function addCustomExercise(group, name, rangeText, bodyweight){
+  const prog = getProgression(), byGroup = getExByGroup();
+  if (!byGroup[group]) return { ok: false, why: 'Pick a muscle group' };
+  const n = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  if (n.length < 2 || n.length > 40) return { ok: false, why: 'Give it a name (2–40 characters)' };
+  if (n === OWN_EX || /^[=+\-@]/.test(n)) return { ok: false, why: 'Start the name with a letter or number' };   // no spreadsheet formulas in the CSV
+  const same = Object.keys(prog).find(k => k.toLowerCase() === n.toLowerCase());
+  if (same && !RETIRED_NAMES.has(same)) return { ok: true, name: same, existed: true };   // already there: just use it
+  if (same) return { ok: false, why: 'That name is used by an old exercise — try another' };
+  const r = parseOwnRange(rangeText);
+  if (!r) return { ok: false, why: 'Rep target like 8-12, 10 or 30-60 sec' };
+  prog[n] = { group, range: r.range, top: r.top, weight: bodyweight ? 'BW' : '', custom: true };
+  (byGroup[group] = byGroup[group] || []).push(n);
+  saveState();
+  return { ok: true, name: n };
+}
+function openOwnExercise(ds, i){
+  const ex = (getPlan(ds) || [])[i];
+  if (!ex) return;
+  let h = '<h2>Add your own exercise</h2><div class="sub">Replaces ' + esc(ex.exercise) + ' on ' + fmtShort(ds)
+    + (window._swapScope === 'plan' ? ' and from now on' : '') + '. It’s saved to your list for next time.</div>';
+  h += ownExFields(byGroupOr(ex.muscle));
+  h += '<button class="btn btn-primary" onclick="saveOwnExercise(\'' + ds + '\',' + i + ')">Save and use it</button>';
+  h += '<button class="btn btn-secondary" onclick="openExerciseModal(\'' + ds + '\',' + i + ')">Back</button>';
+  document.getElementById('modal').innerHTML = h;
+  document.getElementById('modal-overlay').classList.add('show');
+}
+function byGroupOr(g){ const b = getExByGroup(); return b[g] ? g : Object.keys(b).sort()[0]; }
+function saveOwnExercise(ds, i){
+  const r = addCustomExercise(document.getElementById('add-group').value, document.getElementById('own-name').value,
+    document.getElementById('own-range').value, document.getElementById('own-bw').checked);
+  if (!r.ok){ toast(r.why); return; }
+  swapExercise(ds, i, r.name);
+  render();
+  toast((r.existed ? 'Using ' : 'Added ') + r.name);
 }
 
 function setSwapScope(ds, i, scope){ window._swapScope = scope === 'plan' ? 'plan' : 'day'; openExerciseModal(ds, i); }
@@ -3136,7 +3210,8 @@ function openAddExercise(ds){
   h += '<select class="form-select" id="add-group" onchange="updateAddExercises()">'
      + groups.map(g => '<option value="' + g + '">' + g + '</option>').join('') + '</select></div>';
   h += '<div class="form-group"><label class="form-label">Exercise</label>';
-  h += '<select class="form-select" id="add-exercise"></select></div>';
+  h += '<select class="form-select" id="add-exercise" onchange="ownExToggle()"></select></div>';
+  h += ownExFields();
   h += '<div class="form-group"><label class="form-label">Sets</label><div class="sets-controls">';
   h += '<button class="sets-btn" onclick="modAddSets(-1)">−</button>';
   h += '<span class="sets-num" id="add-sets-num">3</span>';
@@ -3159,12 +3234,31 @@ function updateAddExercises(){
   const g = document.getElementById('add-group').value;
   const exs = getExByGroup()[g] || pickable(Object.keys(getProgression()));
   document.getElementById('add-exercise').innerHTML =
-    exs.map(e => '<option value="' + e + '">' + e + '</option>').join('');
+    exs.map(e => '<option value="' + esc(e) + '">' + esc(e) + '</option>').join('')
+    + '<option value="' + OWN_EX + '">＋ Add your own…</option>';
+  ownExToggle();
+}
+// The "add your own" fields only show when that option is picked.
+function ownExToggle(){
+  const sel = document.getElementById('add-exercise'), box = document.getElementById('own-ex');
+  if (box) box.style.display = sel && sel.value === OWN_EX ? '' : 'none';
+}
+// The exercise the add sheet means: a listed one, or a new one from the fields.
+// Returns the name, or '' after telling the user what's wrong.
+function addSheetExercise(){
+  const g = document.getElementById('add-group').value;
+  const e = document.getElementById('add-exercise').value;
+  if (e !== OWN_EX) return e;
+  const r = addCustomExercise(g, (document.getElementById('own-name') || {}).value,
+    (document.getElementById('own-range') || {}).value, !!(document.getElementById('own-bw') || {}).checked);
+  if (!r.ok){ toast(r.why); return ''; }
+  return r.name;
 }
 
 function doAddExercise(ds){
   const g = document.getElementById('add-group').value;
-  const e = document.getElementById('add-exercise').value;
+  const e = addSheetExercise();
+  if (!e) return;
   editPlan(ds).push({ muscle:g, exercise:e, sets: window._addSets || 3 });
   saveState();
   closeModal();
@@ -6036,7 +6130,8 @@ function openAddToTemplate(){
   h += '<select class="form-select" id="add-group" onchange="updateAddExercises()">'
      + groups.map(g => '<option value="' + g + '">' + g + '</option>').join('') + '</select></div>';
   h += '<div class="form-group"><label class="form-label">Exercise</label>';
-  h += '<select class="form-select" id="add-exercise"></select></div>';
+  h += '<select class="form-select" id="add-exercise" onchange="ownExToggle()"></select></div>';
+  h += ownExFields();
   h += '<div class="form-group"><label class="form-label">Sets</label><div class="sets-controls">';
   h += '<button class="sets-btn" onclick="modAddSets(-1)">−</button>';
   h += '<span class="sets-num" id="add-sets-num">3</span>';
@@ -6052,9 +6147,11 @@ function openAddToTemplate(){
 function doAddToTemplate(){
   const name = window._ctEditing, s = S();
   if (!name || !s.customTypes || !s.customTypes[name]) return;
+  const e = addSheetExercise();
+  if (!e) return;
   s.customTypes[name].push({
     muscle:   document.getElementById('add-group').value,
-    exercise: document.getElementById('add-exercise').value,
+    exercise: e,
     sets:     window._addSets || 3,
   });
   saveState();
