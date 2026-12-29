@@ -77,7 +77,7 @@ When William pastes a day's list and asks for it to be added:
 
 - **Workout check-ins (v55, one-tap since v62):** `store[mode].checkIns[date].start/end` holds optional `rating` (start: Strong/Normal/Weak, end: Great/Average/Poor — `CHECKIN_RATING`; buttons call `checkInPick(ds,phase,index,prompt)`), legacy `energy` / `feeling` (Great/Okay/Bad/Sick/blank; still accepted, no longer offered, shown as "Earlier check-in"), and `note` (500 chars). Pop-ups: `openFeelPrompt(ds,phase)` from Today's Start button (today, nothing logged, unanswered) and `askHowItWent(ds)` after the final set / Workout finished (today only); `feelSkipped` is session-only. `saveWorkoutCheckIn` validates, pins, preserves unknown fields, and uses `saveState`; no exercise completion is inferred. Inline inputs save immediately without repainting/focus loss. Future dates and rest days do not accept entries. Legacy `sick` values survive: yes displays as Sick; no is shown as previously not sick without guessing a feeling. An explicit `feeling`, including blank, overrides legacy values.
 
-- **Exercise options (v53):** explicit pull-up grips, row variations, reverse crossover dumbbell lunge and pullover are additive catalog entries. Keep legacy combined names and templates intact: exercise names identify history. Catalog `cue` is the fallback after a day-plan cue.
+- **Exercise options (v53):** explicit pull-up grips, row variations, reverse crossover dumbbell lunge and pullover are additive catalog entries. Keep legacy combined names and templates intact: exercise names identify history. Catalog `cue` is the fallback after a day-plan cue. **Renaming an exercise (v67)** = add the new name, put the old one in `RETIRED_NAMES` (hidden from pickers via `pickable()`), and map new → old in `RENAMED_FROM` so the working weight carries over once on load. Never edit old days' names.
 
 - **Nutrition calendar (v52):** Food → Calendar renders existing meals and `burnedByDay`; `foodCalendarDay()` distinguishes missing data from zero. `viewState.foodMonth` is session-only and included in back-navigation snapshots. List history remains available within Calendar.
 
@@ -98,6 +98,7 @@ When William pastes a day's list and asks for it to be added:
 - Browser checks use a separate `http://localhost` origin with `fetch` stubbed, never the live site's data. `file://` previews in the pane have storage disabled. **Never put a sync code — real or fake — into a browser test copy**, and remember anything the app does *on page load* happens before your stubs (FAILURE-MODES §9). To clear a test copy's storage, open a non-app file on the same origin (e.g. `/manifest.json`) and use `localStorage` there.
 - **Delivery workflow:** complete and test requested changes, commit, and push without requiring a separate “push” message. Report what changed, validation, assumptions and known issues. Run `git fetch` first; never force-push. Bump the version once per deploy: `APP_VERSION` in `index.html` (the only place it's written there — label, backups and Admin read it) and `VERSION` in `sw.js`. A test fails if they differ. After pushing, confirm the live `sw.js` version and syntax-check the live script.
 - He works in small approved steps ("gates"). Don't start the next piece until he asks.
+- **Batching deploys (from 2026-12-29):** Netlify credits are low, so William wants changes committed locally and pushed only when he says he's ready. Every push to `main` triggers a Netlify build. Ask before pushing, and bump the version once per batch.
 
 ---
 
@@ -331,4 +332,4 @@ This machine (William's home Windows box) can push to GitHub directly. Netlify s
 
 ## Recent changes
 
-**The dated history now lives in `CHANGELOG.md`** (newest first). Docs are current through v66 (2026-12-29). Before writing new entries, run `git log --oneline -5` and compare against the top of `CHANGELOG.md` — anything newer is undocumented. Add the new entry to the top of `CHANGELOG.md`, and fold any rule that's still in force into **Current state** above.
+**The dated history now lives in `CHANGELOG.md`** (newest first). Docs are current through v67 (2026-12-29, not yet deployed). Before writing new entries, run `git log --oneline -5` and compare against the top of `CHANGELOG.md` — anything newer is undocumented. Add the new entry to the top of `CHANGELOG.md`, and fold any rule that's still in force into **Current state** above.

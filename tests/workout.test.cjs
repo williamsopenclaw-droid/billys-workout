@@ -1741,7 +1741,7 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   g4cb.run("setCableOut(true)");
   eq(g4cb.run("getPlan('2026-10-05')[3].exercise"),'Seated Cable Row');
   const g4up=d=>g4cb.run("templateFor('"+d+"','Upper A').map(e=>e.exercise)");
-  eq(g4up('2026-10-12'),['Barbell Bench Press','Pull-ups (Wide Grip)','Pull-ups (Neutral Grip)','Dumbbell Row (Chest Supported)','Seated Dumbbell Press','Reverse Fly','Overhead Dumbbell Triceps Extension']);
+  eq(g4up('2026-10-12'),['Barbell Bench Press','Pull-ups (Wide Grip)','Pull-ups (Neutral Grip)','Dumbbell Row (Chest Supported)','Seated Dumbbell Press','Dumbbell Reverse Fly','Overhead Dumbbell Triceps Extension']);
   eq(g4cb.run("templateFor('2026-10-12','Lower A')[4].exercise"),'Hanging Leg Raises');
   eq(g4cb.run("templateFor('2026-10-12','Upper B')[1].exercise"),'Chin-ups');
   eq(g4cb.run("templateFor('2026-10-12','Upper A')[3].range"),'8-12');               // the replacement's own targets
@@ -2042,6 +2042,31 @@ clickI('import-cancel'); eq(im.run("window._importSaved"),null);
   const puNext=puH.run("Array.from({length:14},(_,i)=>addDays('2026-10-06',i)).find(d=>getDayType(d)==='Upper A')");
   ok(!puH.run("S().dayPlans['"+puNext+"']"));                                                    // untouched…
   eq(puH.run("getPlan('"+puNext+"').slice(1,3).map(e=>e.exercise)"),['Pull-ups (Wide Grip)','Pull-ups (Neutral Grip)']);   // …so it gets the pair
+
+  // --- v67: "Reverse Fly" is shown and planned as "Dumbbell Reverse Fly" ---
+  const rf=app('2026-10-05');
+  eq(rf.run("CABLE_ALTS['Face Pull'].exercise"),'Dumbbell Reverse Fly'); eq(rf.run("CABLE_ALTS['Face Pull'].range"),'12-15');
+  ok(rf.run("GYM_ROTATION.every(t=>GYM_TEMPLATES[t].concat(Object.values(CABLE_ALTS)).every(e=>e.exercise!=='Reverse Fly'))"));
+  eq(rf.run("PROGRESSION['Dumbbell Reverse Fly'].group"),'Deltoids'); eq(rf.run("PROGRESSION['Dumbbell Reverse Fly'].weight"),'20');
+  // The old name is never offered in a picker…
+  ok(!rf.run("EX_BY_GROUP['Deltoids']").includes('Reverse Fly')); ok(rf.run("EX_BY_GROUP['Deltoids']").includes('Dumbbell Reverse Fly'));
+  rf.run("openSlotEditor('Upper A',5)"); ok(!rf.run("_slotEdit.names").includes('Reverse Fly')); ok(rf.run("_slotEdit.names").includes('Dumbbell Reverse Fly'));
+  eq(rf.run("pickable(['Reverse Fly','Face Pull'])"),['Face Pull']);
+  // …but a day logged with it keeps it, with its history and weight.
+  rf.run("S().dayTypes['2026-09-28']='Upper A';S().dayPlans['2026-09-28']=[{muscle:'Deltoids',exercise:'Reverse Fly',sets:2}];S().sessionLog['2026-09-28']=[{weight:'25',reps:[14,13]}];invalidateProjection()");
+  eq(rf.run("getPlan('2026-09-28')[0].exercise"),'Reverse Fly'); ok(rf.run("renderLogger('2026-09-28')").includes('Reverse Fly'));
+  eq(rf.run("getPreviousStats('Reverse Fly','2026-10-05').reps"),[14,13]); eq(rf.run("workoutTrendData()['Reverse Fly'].length"),1);
+  // The working weight carries over once from the old name's saved progression.
+  const rfSeed=app('2026-10-05'); rfSeed.run("PROGRESSION['Reverse Fly'].weight='25';saveState()");
+  const rfBlob=JSON.parse(rfSeed.memory.get('caprica_workout_v2')); delete rfBlob.progression['Dumbbell Reverse Fly'];   // a save from before v67
+  const rfA=app('2026-10-05',rfBlob); eq(rfA.run("PROGRESSION['Dumbbell Reverse Fly'].weight"),'25'); eq(rfA.run("PROGRESSION['Dumbbell Reverse Fly'].range"),'12-15');
+  rfA.run("PROGRESSION['Dumbbell Reverse Fly'].weight='30';saveState()");
+  const rfB=app('2026-10-05',JSON.parse(rfA.memory.get('caprica_workout_v2'))); eq(rfB.run("PROGRESSION['Dumbbell Reverse Fly'].weight"),'30');   // its own weight wins after that
+  eq(rfB.run("PROGRESSION['Reverse Fly'].weight"),'25');                                      // the old one is left alone
+  const rfJunk=JSON.parse(rfSeed.memory.get('caprica_workout_v2')); delete rfJunk.progression['Dumbbell Reverse Fly']; rfJunk.progression['Reverse Fly']='junk';
+  eq(app('2026-10-05',rfJunk).run("PROGRESSION['Dumbbell Reverse Fly'].weight"),'20');         // garbage → the catalog default
+  // With the cable out, Face Pull's slot shows the new name.
+  rf.run("setCableOut(true)"); eq(rf.run("templateFor('2026-10-12','Upper A')[5].exercise"),'Dumbbell Reverse Fly');
 
   // --- v64: keep the screen on in the logger, 10 minutes after the last tap ---
   const wk=app('2026-09-23');

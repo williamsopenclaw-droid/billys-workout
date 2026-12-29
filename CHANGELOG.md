@@ -6,6 +6,16 @@ When you ship something, add an entry at the top.
 
 ---
 
+## 2026-12-29 — v67 (not yet deployed): "Reverse Fly" becomes "Dumbbell Reverse Fly"
+
+William's request. **William is batching changes before the next deploy to save Netlify credits: commit locally, push only when he says.** Bump the version once for the whole batch (this one is v67).
+
+- The plan uses **Dumbbell Reverse Fly**, a new catalog entry: Deltoids, 12–15, top 15, default 20 lb, the same as the old one. It's Face Pull's no-cable replacement in `CABLE_ALTS`, with the same cue.
+- The old **Reverse Fly** stays in the catalog because exercise names identify history (logged days, Trends, "Last time"). It's listed in `RETIRED_NAMES` and `pickable()` keeps it out of every picker (`EX_BY_GROUP`, the slot editor and the fallbacks in the exercise and add modals). Days already logged with it still show it and keep their history.
+- **The working weight carries over once:** on load, `RENAMED_FROM` copies the saved `Reverse Fly` weight to `Dumbbell Reverse Fly` if the save has no entry for the new name yet. After the next save the new name has its own weight. No saved data is edited.
+
+Validation: syntax and 1,591 assertions passed. 9 deliberate mutations from a scratch copy of every tracked file (baseline checked first): all caught after a redundant `typeof` guard found by the first run was removed.
+
 ## 2026-12-29 — v66: Wide and neutral pull-ups as separate exercises
 
 William's request: split Upper A's "Pull-ups (Wide/Neutral)" into two exercises, **2 sets each, back to back** (his choice). Upper A is now: Barbell Bench Press, **Pull-ups (Wide Grip)**, **Pull-ups (Neutral Grip)**, Seated Cable Row, Seated Dumbbell Press, Face Pull, Tricep Pushdown (rope). Both grips already existed in the catalog (v53), so no new exercises were needed.

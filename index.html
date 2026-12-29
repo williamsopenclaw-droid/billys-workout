@@ -760,10 +760,19 @@ Object.assign(PROGRESSION, {
   'Overhead Dumbbell Triceps Extension': {group:'Triceps',range:'10-15',top:15,weight:''},
   'Plank': {group:'Core',range:'20-45 sec',top:45,weight:'BW'},
   'Dead Bug': {group:'Core',range:'8-12 / side',top:12,weight:'BW'},
+  // v67: "Reverse Fly" renamed for the plan (William, 2026-12-29). The old
+  // name stays in the catalog for history; see RETIRED_NAMES and loadState().
+  'Dumbbell Reverse Fly': {group:'Deltoids',range:'12-15',top:15,weight:'20'},
 });
+// Names kept only so logged history still resolves. Never offered in a picker.
+// (Exercise names identify history, so a rename adds a new name; it never edits old days.)
+const RETIRED_NAMES = new Set(['Reverse Fly']);
+const RENAMED_FROM = { 'Dumbbell Reverse Fly': 'Reverse Fly' };   // new → old: the working weight carries over once
+function pickable(names){ return names.filter(n => !RETIRED_NAMES.has(n)); }
 
 const EX_BY_GROUP = {};
 for(const [name,data] of Object.entries(PROGRESSION)){
+  if (RETIRED_NAMES.has(name)) continue;
   const g = data.group;
   if(!EX_BY_GROUP[g]) EX_BY_GROUP[g]=[];
   EX_BY_GROUP[g].push(name);
@@ -890,7 +899,7 @@ const GYM_TEMPLATES = {
 // (planSettings.cableOut). Keys are the exercises that need the cable.
 const CABLE_ALTS = {
   'Seated Cable Row': gymExercise('Dumbbell Row (Chest Supported)',3,'8-12',12,2.5,'Chest supported on an incline bench. Log weight per dumbbell.'),
-  'Face Pull': gymExercise('Reverse Fly',2,'12-15',15,2.5,'Chest on an incline bench or bent over. Light dumbbells; squeeze your shoulder blades.'),
+  'Face Pull': gymExercise('Dumbbell Reverse Fly',2,'12-15',15,2.5,'Chest on an incline bench or bent over. Light dumbbells; squeeze your shoulder blades.'),
   'Tricep Pushdown (rope)': gymExercise('Overhead Dumbbell Triceps Extension',2,'10-15',15,2.5,'Hold one dumbbell with both hands; log its weight.'),
   'Cable Crunch': gymExercise('Hanging Leg Raises',2,'8-12',12,0,'Hang from the pull-up bar. Raise your knees or legs without swinging.'),
   'Lat Pulldown': gymExercise('Chin-ups',3,'5-10',10,0,'Bodyweight with a comfortable underhand grip. Leave 2 reps in reserve.'),
@@ -1173,7 +1182,7 @@ let food = blankFood();
 
 // The one place the app's version is written in index.html (label, backups, Admin).
 // sw.js VERSION must match — bump both together, once per deploy (Rule #10).
-const APP_VERSION = 'v66';
+const APP_VERSION = 'v67';
 // v59: 'today' is the home screen; 'workout' is the Calendar tab; 'admin' is "More".
 const SECTIONS = ['today', 'workout', 'food', 'admin'];
 // calView: the Calendar tab's week list or month grid (per device, like the tab).
@@ -1635,6 +1644,13 @@ function loadState(){
   }
 
   if (data.progression)       Object.assign(PROGRESSION, data.progression);
+  // v67: a renamed exercise starts from the old name's saved working weight, once
+  // (after the next save the new name has its own entry and this is skipped).
+  if (data.progression) Object.entries(RENAMED_FROM).forEach(([nu, old]) => {
+    const was = data.progression[old];
+    if (!data.progression[nu] && was && was.weight !== undefined)
+      PROGRESSION[nu] = Object.assign({}, PROGRESSION[nu], { weight: was.weight });
+  });
   if (data.travelProgression) Object.assign(TRAVEL_PROGRESSION, data.travelProgression);
   if (data.workoutMode)       workoutMode = data.workoutMode;
   // A v36–v37 blob's synced viewState is only a fallback for the first load
@@ -3003,7 +3019,7 @@ function openExerciseModal(ds, i){
   const plan = getPlan(ds);
   const ex = plan[i];
   const prog = dayProgression(ds,ex);
-  const swaps = getExByGroup()[ex.muscle] || Object.keys(getProgression());
+  const swaps = getExByGroup()[ex.muscle] || pickable(Object.keys(getProgression()));
   const prev = getPreviousStats(ex.exercise, ds, i);
   const q = s => esc(String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));   // JS string inside an HTML attribute
 
@@ -3141,7 +3157,7 @@ function modAddSets(d){
 
 function updateAddExercises(){
   const g = document.getElementById('add-group').value;
-  const exs = getExByGroup()[g] || Object.keys(getProgression());
+  const exs = getExByGroup()[g] || pickable(Object.keys(getProgression()));
   document.getElementById('add-exercise').innerHTML =
     exs.map(e => '<option value="' + e + '">' + e + '</option>').join('');
 }
@@ -3207,7 +3223,7 @@ function openSlotEditor(type, k){
   const sets = c && validSets(c.sets) ? c.sets : base.sets;
   const group = PROGRESSION[cur].group;
   // Same muscle group first, then everything else, so any exercise can go anywhere.
-  const all = Object.keys(PROGRESSION);
+  const all = pickable(Object.keys(PROGRESSION));
   const names = all.filter(n => PROGRESSION[n].group === group).concat(all.filter(n => PROGRESSION[n].group !== group));
   _slotEdit = { type, k, names };
   let h = '<h2>' + esc(type) + ' · exercise ' + (k + 1) + '</h2>';
