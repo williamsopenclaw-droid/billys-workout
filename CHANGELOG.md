@@ -6,7 +6,7 @@ When you ship something, add an entry at the top.
 
 ---
 
-## 2026-12-29 — v67 (not yet deployed): "Reverse Fly" becomes "Dumbbell Reverse Fly"
+## 2026-12-29 — v67: "Reverse Fly" becomes "Dumbbell Reverse Fly"
 
 William's request. **William is batching changes before the next deploy to save Netlify credits: commit locally, push only when he says.** Bump the version once for the whole batch (this one is v67).
 

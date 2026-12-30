@@ -332,4 +332,4 @@ This machine (William's home Windows box) can push to GitHub directly. Netlify s
 
 ## Recent changes
 
-**The dated history now lives in `CHANGELOG.md`** (newest first). Docs are current through v67 (2026-12-29, not yet deployed). Before writing new entries, run `git log --oneline -5` and compare against the top of `CHANGELOG.md` — anything newer is undocumented. Add the new entry to the top of `CHANGELOG.md`, and fold any rule that's still in force into **Current state** above.
+**The dated history now lives in `CHANGELOG.md`** (newest first). Docs are current through v67 (2026-12-29). Before writing new entries, run `git log --oneline -5` and compare against the top of `CHANGELOG.md` — anything newer is undocumented. Add the new entry to the top of `CHANGELOG.md`, and fold any rule that's still in force into **Current state** above.
